@@ -28,14 +28,64 @@
     }
   </script>
   <style>
-    body { font-family: 'Inter', sans-serif; background: #F8FAFC; color: #0F172A; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.12) 0%, transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.08) 0%, transparent 40%),
+        #0B1117;
+      color: #F1F5F9;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
     canvas { display: block; width: 100%; height: 100%; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, #10B981, #38BDF8);
+      opacity: 0.7;
+      transition: opacity 0.18s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+      border-color: #334155;
+    }
+    .kpi-card:hover::before { opacity: 1; }
     #shotTooltip {
       position: fixed;
       pointer-events: none;
       z-index: 50;
       transform: translate(14px, -50%);
-      transition: opacity 0.1s ease;
+      transition: opacity 0.12s ease;
+    }
+    /* Subtle custom scrollbars for tables on desktop */
+    .overflow-x-auto::-webkit-scrollbar,
+    .overflow-y-auto::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .overflow-x-auto::-webkit-scrollbar-track,
+    .overflow-y-auto::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .overflow-x-auto::-webkit-scrollbar-thumb,
+    .overflow-y-auto::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .overflow-x-auto::-webkit-scrollbar-thumb:hover,
+    .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+      background: #475569;
     }
   </style>
 </head>
@@ -45,232 +95,296 @@
   <div id="shotTooltip" class="hidden opacity-0 bg-slate-900/95 text-white text-[11px] rounded-xl px-3 py-2.5 shadow-xl border border-slate-700 backdrop-blur-sm max-w-xs"></div>
 
   <!-- Top Navigation / Header -->
-  <header class="bg-forest-800 text-white border-b border-forest-900 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-forest-600/80 border border-emerald-400/30 flex items-center justify-center shadow-inner shrink-0">
-          <svg class="w-5 h-5 text-emerald-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <header id="mainHeader" class="bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 text-white border-b border-emerald-950/60 shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500/30 to-forest-700 border border-emerald-300/30 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M6 16c2-8 10-8 14-2M12 4v12" />
           </svg>
         </div>
-        <div>
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">Garmin R50 Golf Shot Analytics</h1>
-          <p id="headerSubtitle" class="text-xs text-emerald-100/90 mt-0.5">Connecting to live Google Sheet&hellip;</p>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none truncate">Garmin R50 Golf Shot Analytics</h1>
+          <p id="headerSubtitle" class="text-[10px] sm:text-[11px] text-emerald-100/85 mt-0.5 truncate">Connecting to live Google Sheet&hellip;</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex items-center bg-forest-900/70 p-0.5 rounded-lg border border-emerald-400/20 mr-1">
-          <button id="tabOverviewBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-white text-forest-900 shadow-sm">
+      <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
+        <div class="inline-flex items-center bg-forest-900/70 p-0.5 rounded-md border border-emerald-400/20 shrink-0">
+          <button id="tabOverviewBtn" type="button" class="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition cursor-pointer bg-white text-forest-900 shadow-sm whitespace-nowrap">
             Shot Overview
           </button>
-          <button id="tabProgressBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-emerald-100 hover:text-white">
+          <button id="tabProgressBtn" type="button" class="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition cursor-pointer text-emerald-100 hover:text-white whitespace-nowrap">
             Progress Over Time
           </button>
+          <button id="tabRawBtn" type="button" class="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition cursor-pointer text-emerald-100 hover:text-white whitespace-nowrap">
+            Raw Data
+          </button>
         </div>
-        <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-100 border border-emerald-400/30">
-          <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+        <span id="syncBadge" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium bg-emerald-500/20 text-emerald-100 border border-emerald-400/30 whitespace-nowrap shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
           Live Sheet
         </span>
-        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold border border-emerald-400/30 transition cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-          Refresh Live Sheet
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-forest-600 hover:bg-forest-700 text-white text-[10px] sm:text-[11px] font-semibold border border-emerald-400/30 transition cursor-pointer whitespace-nowrap shrink-0">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          Refresh
         </button>
-        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" /></svg>
-          Preview Local CSV
+        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white text-[10px] sm:text-[11px] font-semibold border border-white/20 transition cursor-pointer whitespace-nowrap shrink-0">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" /></svg>
+          CSV
           <input id="csvUpload" type="file" accept=".csv,text/csv" class="hidden" />
         </label>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+  <main class="max-w-7xl mx-auto px-2 sm:px-6 py-2.5 sm:py-5 space-y-3 sm:space-y-5">
 
-    <!-- Filter Controls Bar -->
-    <section class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Club Filter:</span>
-        <div id="clubFilterBar" class="flex flex-wrap items-center gap-1.5"></div>
+    <!-- Filter Controls Bar (Flush-pinned directly beneath header) -->
+    <section id="filterBar" class="sticky top-0 z-20 -mx-2 sm:-mx-6 -mt-2.5 sm:-mt-5 bg-[#0F172A]/95 backdrop-blur-md border-b border-slate-800 px-2.5 pt-2.5 pb-2 sm:px-6 sm:pt-3 sm:pb-2.5 shadow-[0_6px_20px_-6px_rgba(0,0,0,0.6)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+      <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar py-0.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Club:</span>
+        <div id="clubFilterBar" class="flex items-center gap-1 flex-nowrap"></div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2">
-          <label for="dateFilter" class="text-xs font-semibold text-slate-500">Session:</label>
-          <select id="dateFilter" class="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-forest-600/30">
-            <option value="ALL">All Sessions</option>
-          </select>
+      <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
+        <div class="relative flex items-center gap-1">
+          <span class="text-[10px] sm:text-[11px] font-semibold text-slate-300">Session:</span>
+          <button id="sessionFilterBtn" type="button" class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md px-2 py-0.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 cursor-pointer whitespace-nowrap">
+            <span id="sessionFilterLabel">All Sessions</span>
+            <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+          </button>
+
+          <!-- Multi-Select & Date Range Popover -->
+          <div id="sessionFilterPanel" class="hidden fixed inset-x-3 top-28 sm:inset-x-auto sm:absolute sm:right-0 sm:left-auto sm:top-full sm:mt-1.5 sm:w-80 max-w-sm mx-auto sm:mx-0 max-h-[75vh] overflow-y-auto bg-[#0F172A] border border-slate-700 rounded-xl shadow-2xl z-40 p-3 space-y-2.5">
+            <!-- Quick Ranges -->
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Quick Range</div>
+              <div id="sessionQuickRanges" class="grid grid-cols-5 gap-1">
+                <button type="button" data-range="ALL" class="px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition">All</button>
+                <button type="button" data-range="7D" class="px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition">7d</button>
+                <button type="button" data-range="30D" class="px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition">30d</button>
+                <button type="button" data-range="90D" class="px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition">90d</button>
+                <button type="button" data-range="YTD" class="px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition">YTD</button>
+              </div>
+            </div>
+
+            <!-- Custom Date Range -->
+            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-800">
+              <label class="block">
+                <span class="text-[10px] font-semibold text-slate-400">From</span>
+                <input id="sessionStartDate" type="date" class="mt-0.5 w-full text-[11px] bg-slate-800 border border-slate-700 rounded-md px-1.5 py-1 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-semibold text-slate-400">To</span>
+                <input id="sessionEndDate" type="date" class="mt-0.5 w-full text-[11px] bg-slate-800 border border-slate-700 rounded-md px-1.5 py-1 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+              </label>
+            </div>
+
+            <!-- Individual Multi-Select Session List -->
+            <div class="pt-2 border-t border-slate-800">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Individual Dates</span>
+                <button id="sessionClearBtn" type="button" class="text-[10px] font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer">Clear</button>
+              </div>
+              <div id="sessionDateList" class="max-h-40 overflow-y-auto space-y-0.5 pr-1"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+              <span id="sessionSelectedSummary" class="text-[10px] text-slate-400">All sessions active</span>
+              <button id="sessionDoneBtn" type="button" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer">Done</button>
+            </div>
+          </div>
         </div>
-        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-          <input id="hideFlaggedToggle" type="checkbox" class="rounded border-slate-300 text-forest-800 focus:ring-forest-600" />
-          Hide flagged club-data misreads
+        <label class="inline-flex items-center gap-1 cursor-pointer select-none text-[10px] sm:text-[11px] font-medium text-slate-200 bg-slate-800 border border-slate-700 rounded-md px-1.5 py-0.5 whitespace-nowrap">
+          <input id="hideFlaggedToggle" type="checkbox" class="w-3 h-3 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500" />
+          Hide flagged
         </label>
       </div>
     </section>
 
     <!-- KPI Cards -->
-    <section id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></section>
+    <section id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3"></section>
 
-    <div id="overviewView" class="space-y-5">
+    <div id="overviewView" class="space-y-3 sm:space-y-5">
     <!-- Primary Charts Row: Dispersion + Trajectory -->
-    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5">
       <!-- Top-Down Foresight-Style Dispersion Map -->
-      <div class="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div class="xl:col-span-7 bg-[#111A22] border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 sm:mb-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-forest-600"></span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
               Top-Down Shot Dispersion Map
             </h2>
-            <p class="text-xs text-slate-500">Aerial driving range view &bull; Shaded ovals = 1.5&sigma; dispersion &bull; Lines = avg carry tracer</p>
+            <p class="text-[11px] sm:text-xs text-slate-400">Aerial view &bull; Ovals = 1.5&sigma; dispersion &bull; Lines = avg tracer</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div id="dispersionLegend" class="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium"></div>
-            <button id="togglePgaDispBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-red-50 text-red-700 border-red-300 hover:bg-red-100">
-              <span id="togglePgaDispDot" class="w-2 h-2 rounded-full bg-red-500"></span>
-              PGA Tour Avg: ON
-            </button>
+            <div id="dispersionLegend" class="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-200 font-medium"></div>
           </div>
         </div>
-        <div class="relative w-full h-[360px] sm:h-[420px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+        <div class="relative w-full h-[300px] sm:h-[420px] rounded-xl overflow-hidden border border-slate-700 bg-slate-900">
           <canvas id="dispersionCanvas"></canvas>
         </div>
-        <div id="dispersionClubSummary" class="mt-3 pt-3 border-t border-slate-100 overflow-x-auto"></div>
+        <!-- Sliding PGA Tour Avg Toggle Switch (between visual and table) -->
+        <div class="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-slate-400">Table &amp; Overlay Mode</span>
+          <button id="togglePgaDispBtn" type="button" role="switch" aria-checked="true" class="inline-flex items-center gap-2 cursor-pointer select-none group">
+            <span id="togglePgaDispLabel" class="text-[11px] font-bold text-red-400">PGA Tour Avg</span>
+            <span id="togglePgaDispTrack" class="relative inline-flex h-5 w-10 items-center rounded-full bg-red-500 transition-colors duration-200 ease-in-out shadow-inner">
+              <span id="togglePgaDispThumb" class="inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform duration-200 ease-in-out translate-x-5"></span>
+            </span>
+          </button>
+        </div>
+        <!-- Single-Row-Per-Club Dispersion Summary Table -->
+        <div id="dispersionClubSummary" class="mt-2 overflow-x-auto"></div>
       </div>
 
       <!-- Side-View Shot Trajectory Arcs -->
-      <div class="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div class="xl:col-span-5 bg-[#111A22] border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 sm:mb-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
               Side-View Shot Trajectory
             </h2>
-            <p class="text-xs text-slate-500">Parabolic flight arcs modeled from Launch Angle, Apex Height &amp; Carry</p>
+            <p class="text-[11px] sm:text-xs text-slate-400">Flight arcs from Launch Angle, Apex &amp; Carry</p>
           </div>
-          <button id="togglePgaArcBtn" type="button" class="self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-red-50 text-red-700 border-red-300 hover:bg-red-100">
-            <span id="togglePgaDot" class="w-2 h-2 rounded-full bg-red-500"></span>
-            PGA Tour Avg: ON
-          </button>
         </div>
-        <div class="relative w-full flex-1 min-h-[300px] sm:min-h-[360px]">
+        <div class="relative w-full flex-1 min-h-[250px] sm:min-h-[360px] rounded-xl bg-[#0D141C] border border-slate-800/80 p-1">
           <canvas id="trajectoryCanvas"></canvas>
         </div>
-        <div id="trajectoryClubSummary" class="mt-3 pt-3 border-t border-slate-100 overflow-x-auto"></div>
+        <!-- Sliding PGA Tour Avg Toggle Switch (between visual and table) -->
+        <div class="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-slate-400">Table &amp; Overlay Mode</span>
+          <button id="togglePgaArcBtn" type="button" role="switch" aria-checked="true" class="inline-flex items-center gap-2 cursor-pointer select-none group">
+            <span id="togglePgaArcLabel" class="text-[11px] font-bold text-red-400">PGA Tour Avg</span>
+            <span id="togglePgaArcTrack" class="relative inline-flex h-5 w-10 items-center rounded-full bg-red-500 transition-colors duration-200 ease-in-out shadow-inner">
+              <span id="togglePgaArcThumb" class="inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform duration-200 ease-in-out translate-x-5"></span>
+            </span>
+          </button>
+        </div>
+        <!-- Single-Row-Per-Club Trajectory Summary Table -->
+        <div id="trajectoryClubSummary" class="mt-2 overflow-x-auto"></div>
       </div>
     </section>
 
     <!-- Club Path vs. Face Angle Impact Map -->
-    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+    <section class="bg-[#111A22] border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 sm:mb-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
             Club Path &amp; Face Angle Impact Visual
           </h2>
-          <p class="text-xs text-slate-500">
-            Top-down average impact geometry &bull; Shows <span class="font-semibold text-slate-700">Club Path</span>,
-            <span class="font-semibold text-slate-700">Face Angle</span>, and <span class="font-semibold text-slate-700">Face-to-Path</span> gap relative to the target line.
+          <p class="text-[11px] sm:text-xs text-slate-400">
+            Top-down impact geometry &bull; <span class="font-semibold text-slate-200">Path</span>,
+            <span class="font-semibold text-slate-200">Face</span> &amp; <span class="font-semibold text-slate-200">Face-to-Path</span>.
           </p>
         </div>
-        <div id="impactLegend" class="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium"></div>
+        <div id="impactLegend" class="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-200 font-medium"></div>
       </div>
-      <div class="relative w-full h-[300px] sm:h-[340px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+      <div class="relative w-full h-[250px] sm:h-[340px] rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
         <canvas id="impactCanvas"></canvas>
       </div>
-      <div id="impactClubSummary" class="mt-3 pt-3 border-t border-slate-100 overflow-x-auto"></div>
+      <div id="impactClubSummary" class="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-800 overflow-x-auto"></div>
     </section>
 
     <!-- PGA Tour & Scratch Benchmark Comparison -->
-    <section class="rounded-2xl overflow-hidden shadow-md border-2 border-forest-600/40 bg-gradient-to-b from-forest-50 to-white">
-      <div class="bg-forest-800 text-white px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <section class="rounded-xl sm:rounded-2xl overflow-hidden shadow-lg border border-emerald-500/30 bg-[#111A22]">
+      <div class="bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 text-white px-3 sm:px-5 py-2.5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-500/20">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center shrink-0">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center shrink-0">
             <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
           </div>
           <div>
-            <h2 class="text-base font-extrabold tracking-tight leading-tight">Your Averages vs. PGA Tour &amp; Scratch Benchmarks</h2>
-            <p class="text-xs text-emerald-100/85">Focus on Launch Angle, Spin Rate, Smash Factor, and Carry window relative to your iron lofts.</p>
+            <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">Your Averages vs. PGA Tour &amp; Scratch Benchmarks</h2>
+            <p class="text-[11px] sm:text-xs text-emerald-100/85">Launch Angle, Spin Rate, Smash Factor &amp; Carry window.</p>
           </div>
         </div>
-        <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
+        <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
           Tour Benchmark
         </span>
       </div>
-      <div id="benchmarkTable" class="overflow-x-auto p-3 sm:p-4"></div>
+      <div id="benchmarkTable" class="overflow-x-auto p-2 sm:p-4"></div>
     </section>
 
-    <!-- Shot-by-Shot Log -->
-    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-        <div>
-          <h2 class="text-base font-bold text-slate-900">Shot-by-Shot Log</h2>
-          <p class="text-xs text-slate-500">All filtered shots from your active data source &bull; Flagged club-sticker misreads highlighted</p>
+    </div>
+
+    <!-- Raw Data Tab View -->
+    <div id="rawView" class="hidden space-y-3 sm:space-y-5">
+      <!-- Shot-by-Shot Log -->
+      <section class="bg-[#111A22] border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 mb-2 sm:mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">Shot-by-Shot Log</h2>
+            <p class="text-[11px] sm:text-xs text-slate-400">All filtered shots &bull; Flagged misreads highlighted</p>
+          </div>
+          <span id="shotLogCount" class="text-[11px] sm:text-xs font-semibold text-slate-300"></span>
         </div>
-        <span id="shotLogCount" class="text-xs font-semibold text-slate-500"></span>
-      </div>
-      <div id="shotTableWrap" class="overflow-x-auto max-h-[420px] overflow-y-auto"></div>
-    </section>
+        <div id="shotTableWrap" class="overflow-x-auto max-h-[68vh] overflow-y-auto"></div>
+      </section>
     </div>
 
     <!-- Session-over-Session Progress View -->
-    <div id="progressView" class="hidden space-y-5">
-      <section id="progressKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></section>
+    <div id="progressView" class="hidden space-y-3 sm:space-y-5">
+      <section id="progressKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3"></section>
 
       <section class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <div class="mb-3">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-forest-600"></span>
+        <div class="bg-[#111A22] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+          <div class="mb-2">
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
               Carry Distance Trend by Session
             </h2>
-            <p class="text-xs text-slate-500">Average carry yards with &plusmn;1&sigma; standard deviation band (typical shot window)</p>
+            <p class="text-xs text-slate-400">Avg carry &plusmn;1&sigma; band &bull; Dashed line = linear trend &bull; Dotted = starting baseline</p>
           </div>
-          <div class="relative w-full h-[280px] sm:h-[320px]">
+          <div id="progressCarryLegend" class="flex flex-wrap items-center gap-1.5 mb-2"></div>
+          <div class="relative w-full h-[280px] sm:h-[320px] rounded-xl bg-[#0D141C] border border-slate-800/80 p-1">
             <canvas id="progressCarryCanvas"></canvas>
           </div>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="bg-[#111A22] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
           <div class="mb-3">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
               Side Dispersion Tightness Trend (L / R vs. 0)
             </h2>
-            <p class="text-xs text-slate-500">Horizontal diverging bars from center (0) &bull; Bars = avg L/R offset &bull; Whiskers = &plusmn;1&sigma; spread per club</p>
+            <p class="text-xs text-slate-400">Horizontal diverging bars from center (0) &bull; Bars = avg L/R offset &bull; Whiskers = &plusmn;1&sigma; spread per club</p>
           </div>
-          <div class="relative w-full h-[280px] sm:h-[320px]">
+          <div class="relative w-full h-[280px] sm:h-[320px] rounded-xl bg-[#0D141C] border border-slate-800/80 p-1">
             <canvas id="progressDispCanvas"></canvas>
           </div>
         </div>
       </section>
 
       <!-- Club Speed vs. Ball Speed Session-over-Session Progression -->
-      <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <section class="bg-[#111A22] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
               Club Speed vs. Ball Speed Progression by Session
             </h2>
-            <p class="text-xs text-slate-500">Lines connect each club&rsquo;s session averages chronologically &bull; Faded = earliest &bull; Bold outlined = latest &bull; Diagonals = Smash Factor</p>
+            <p class="text-xs text-slate-400">Lines connect each club&rsquo;s session averages chronologically &bull; Faded = earliest &bull; Bold outlined = latest &bull; Diagonals = Smash Factor</p>
           </div>
-          <div id="progressSpeedLegend" class="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium"></div>
+          <div id="progressSpeedLegend" class="flex flex-wrap items-center gap-3 text-xs text-slate-200 font-medium"></div>
         </div>
-        <div class="relative w-full h-[300px] sm:h-[340px]">
+        <div class="relative w-full h-[300px] sm:h-[340px] rounded-xl bg-[#0D141C] border border-slate-800/80 p-1">
           <canvas id="progressSpeedCanvas"></canvas>
         </div>
       </section>
 
-      <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <section class="bg-[#111A22] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Session-over-Session Improvement Log</h2>
-            <p class="text-xs text-slate-500">Chronological comparison of key ball-striking and impact metrics (respects your Club Filter above)</p>
+            <h2 class="text-base font-bold text-slate-100">Session-over-Session Improvement Log</h2>
+            <p class="text-xs text-slate-400">Chronological comparison of key ball-striking and impact metrics (respects your Club Filter above)</p>
           </div>
-          <span id="progressSessionCount" class="text-xs font-semibold text-slate-500"></span>
+          <span id="progressSessionCount" class="text-xs font-semibold text-slate-300"></span>
         </div>
         <div id="progressTableWrap" class="overflow-x-auto"></div>
       </section>
@@ -284,25 +398,32 @@
     // =========================================================================
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSs3MeyuOfPaPCavi7FRUom0U7KSAaRutCGGUqkoGD1fU9ZAPEa7v9M9NyfsseAfMCdKWNIfe6-DFr9/pub?gid=224459352&single=true&output=csv";
 
+    // pgaDispX = lateral ±1σ std dev (yds), pgaDispY = carry distance ±1σ std dev (yds)
     const BENCHMARKS = {
-      'Driver':         { pgaCarry: 282, pgaApex: 96,  scratchCarry: '245–265', pgaLaunch: 10.9, pgaSpin: 2545, pgaSmash: 1.49 },
-      '3 Wood':         { pgaCarry: 249, pgaApex: 92,  scratchCarry: '215–235', pgaLaunch: 9.3,  pgaSpin: 3655, pgaSmash: 1.47 },
-      '5 Iron':         { pgaCarry: 199, pgaApex: 98,  scratchCarry: '175–190', pgaLaunch: 12.1, pgaSpin: 5361, pgaSmash: 1.41 },
-      '6 Iron':         { pgaCarry: 188, pgaApex: 97,  scratchCarry: '165–180', pgaLaunch: 14.1, pgaSpin: 6231, pgaSmash: 1.39 },
-      '7 Iron':         { pgaCarry: 176, pgaApex: 96,  scratchCarry: '155–170', pgaLaunch: 16.1, pgaSpin: 7124, pgaSmash: 1.34 },
-      '8 Iron':         { pgaCarry: 164, pgaApex: 94,  scratchCarry: '145–158', pgaLaunch: 17.8, pgaSpin: 8078, pgaSmash: 1.33 },
-      '9 Iron':         { pgaCarry: 152, pgaApex: 91,  scratchCarry: '135–145', pgaLaunch: 20.0, pgaSpin: 8793, pgaSmash: 1.29 },
-      'Pitching Wedge': { pgaCarry: 142, pgaApex: 88,  scratchCarry: '125–135', pgaLaunch: 23.7, pgaSpin: 9316, pgaSmash: 1.24 },
-      'Gap Wedge':      { pgaCarry: 125, pgaApex: 82,  scratchCarry: '110–120', pgaLaunch: 26.5, pgaSpin: 9500, pgaSmash: 1.20 },
-      'Sand Wedge':     { pgaCarry: 108, pgaApex: 78,  scratchCarry: '95–105',  pgaLaunch: 29.0, pgaSpin: 9900, pgaSmash: 1.15 }
+      'Driver':         { pgaCarry: 282, pgaApex: 96,  pgaDispX: 16.0, pgaDispY: 8.5, scratchCarry: '245–265', pgaLaunch: 10.9, pgaSpin: 2545, pgaSmash: 1.49, pgaClubSpeed: 115, pgaBallSpeed: 171 },
+      '3 Wood':         { pgaCarry: 249, pgaApex: 92,  pgaDispX: 13.5, pgaDispY: 7.5, scratchCarry: '215–235', pgaLaunch: 9.3,  pgaSpin: 3655, pgaSmash: 1.47, pgaClubSpeed: 109, pgaBallSpeed: 160 },
+      '5 Wood':         { pgaCarry: 230, pgaApex: 94,  pgaDispX: 12.0, pgaDispY: 6.5, scratchCarry: '200–220', pgaLaunch: 9.4,  pgaSpin: 4350, pgaSmash: 1.45, pgaClubSpeed: 105, pgaBallSpeed: 152 },
+      '4 Hybrid':       { pgaCarry: 212, pgaApex: 96,  pgaDispX: 10.5, pgaDispY: 6.0, scratchCarry: '185–200', pgaLaunch: 11.2, pgaSpin: 4750, pgaSmash: 1.43, pgaClubSpeed: 100, pgaBallSpeed: 143 },
+      '5 Iron':         { pgaCarry: 199, pgaApex: 98,  pgaDispX: 9.5,  pgaDispY: 5.5, scratchCarry: '175–190', pgaLaunch: 12.1, pgaSpin: 5361, pgaSmash: 1.41, pgaClubSpeed: 96,  pgaBallSpeed: 135 },
+      '6 Iron':         { pgaCarry: 188, pgaApex: 97,  pgaDispX: 8.5,  pgaDispY: 5.0, scratchCarry: '165–180', pgaLaunch: 14.1, pgaSpin: 6231, pgaSmash: 1.39, pgaClubSpeed: 94,  pgaBallSpeed: 130 },
+      '7 Iron':         { pgaCarry: 176, pgaApex: 96,  pgaDispX: 7.5,  pgaDispY: 4.5, scratchCarry: '155–170', pgaLaunch: 16.1, pgaSpin: 7124, pgaSmash: 1.34, pgaClubSpeed: 92,  pgaBallSpeed: 123 },
+      '8 Iron':         { pgaCarry: 164, pgaApex: 94,  pgaDispX: 6.5,  pgaDispY: 4.0, scratchCarry: '145–158', pgaLaunch: 17.8, pgaSpin: 8078, pgaSmash: 1.33, pgaClubSpeed: 89,  pgaBallSpeed: 118 },
+      '9 Iron':         { pgaCarry: 152, pgaApex: 91,  pgaDispX: 5.5,  pgaDispY: 3.5, scratchCarry: '135–145', pgaLaunch: 20.0, pgaSpin: 8793, pgaSmash: 1.29, pgaClubSpeed: 86,  pgaBallSpeed: 111 },
+      'Pitching Wedge': { pgaCarry: 142, pgaApex: 88,  pgaDispX: 4.8,  pgaDispY: 3.2, scratchCarry: '125–135', pgaLaunch: 23.7, pgaSpin: 9316, pgaSmash: 1.24, pgaClubSpeed: 83,  pgaBallSpeed: 103 },
+      'Gap Wedge':      { pgaCarry: 125, pgaApex: 82,  pgaDispX: 4.2,  pgaDispY: 2.8, scratchCarry: '110–120', pgaLaunch: 26.5, pgaSpin: 9500, pgaSmash: 1.20, pgaClubSpeed: 79,  pgaBallSpeed: 95  },
+      'Sand Wedge':     { pgaCarry: 108, pgaApex: 78,  pgaDispX: 3.6,  pgaDispY: 2.5, scratchCarry: '95–105',  pgaLaunch: 29.0, pgaSpin: 9900, pgaSmash: 1.15, pgaClubSpeed: 75,  pgaBallSpeed: 86  }
     };
 
     const AERIAL_PALETTE = ['#38BDF8', '#FBBF24', '#34D399', '#F472B6', '#A78BFA', '#FB923C', '#2DD4BF', '#60A5FA'];
-    const DARK_PALETTE   = ['#0284C7', '#D97706', '#059669', '#DB2777', '#7C3AED', '#EA580C', '#0D9488', '#4F46E5'];
+    const DARK_PALETTE   = ['#38BDF8', '#FBBF24', '#34D399', '#F472B6', '#A78BFA', '#FB923C', '#2DD4BF', '#60A5FA'];
 
     let allShots = [];
     let selectedClub = 'ALL';
-    let selectedDate = 'ALL';
+    let sessionFilterMode = 'ALL'; // 'ALL' | 'RANGE' | 'MULTI'
+    let sessionQuickRange = 'ALL'; // 'ALL' | '7D' | '30D' | '90D' | 'YTD' | 'CUSTOM'
+    let sessionStartDate = '';
+    let sessionEndDate = '';
+    let selectedDates = new Set();
     let hideFlagged = false;
     let showPgaTrajectory = true;
     let showPgaDispersion = true;
@@ -335,18 +456,75 @@
     const fmt = (val, dec = 1, suffix = '') =>
       (val === null || val === undefined || !Number.isFinite(val)) ? '—' : `${val.toFixed(dec)}${suffix}`;
 
+    // Canonical bag order: smallest/shortest club to largest/longest
+    const getClubSortRank = name => {
+      const n = String(name || '').toLowerCase().trim();
+      if (n.includes('60') || n.includes('lob')) return 1;
+      if (n.includes('56') || n.includes('sand') || n === 'sw') return 2;
+      if (n.includes('gap') || n.includes('50') || n.includes('52') || n === 'gw' || n === 'aw') return 3;
+      if (n.includes('pitch') || n === 'pw') return 4;
+      if (n.includes('9 iron') || n === '9i') return 5;
+      if (n.includes('8 iron') || n === '8i') return 6;
+      if (n.includes('7 iron') || n === '7i') return 7;
+      if (n.includes('6 iron') || n === '6i') return 8;
+      if (n.includes('5 iron') || n === '5i') return 9;
+      if (n.includes('4 hybrid') || n === '4h') return 10;
+      if (n.includes('5 wood') || n === '5w') return 11;
+      if (n.includes('3 wood') || n === '3w') return 12;
+      if (n.includes('driver') || n === 'dr') return 13;
+      return 99;
+    };
+    const sortClubs = clubs => [...new Set(clubs)].sort((a, b) => {
+      const ra = getClubSortRank(a), rb = getClubSortRank(b);
+      if (ra !== rb) return ra - rb;
+      return String(a).localeCompare(String(b));
+    });
+
+    // Concise club abbreviations for compact legends, filters & table columns
+    const getClubAbbr = name => {
+      const n = String(name || '').toLowerCase().trim();
+      if (n.includes('60') || n.includes('lob')) return '60°';
+      if (n.includes('56') || n.includes('sand') || n === 'sw') return '56°';
+      if (n.includes('gap') || n.includes('50') || n.includes('52') || n === 'gw' || n === 'aw') return 'GW';
+      if (n.includes('pitch') || n === 'pw') return 'PW';
+      if (n.includes('9 iron') || n === '9i') return '9I';
+      if (n.includes('8 iron') || n === '8i') return '8I';
+      if (n.includes('7 iron') || n === '7i') return '7I';
+      if (n.includes('6 iron') || n === '6i') return '6I';
+      if (n.includes('5 iron') || n === '5i') return '5I';
+      if (n.includes('4 hybrid') || n === '4h') return '4H';
+      if (n.includes('5 wood') || n === '5w') return '5W';
+      if (n.includes('3 wood') || n === '3w') return '3W';
+      if (n.includes('driver') || n === 'dr') return 'DR';
+      return String(name || '');
+    };
+
     function assignClubColors(shots) {
-      const clubs = [...new Set(shots.map(s => s.club))];
+      const clubs = sortClubs(shots.map(s => s.club));
+      clubColorMap = {};
+      clubDarkColorMap = {};
       clubs.forEach((c, i) => {
         clubColorMap[c] = AERIAL_PALETTE[i % AERIAL_PALETTE.length];
         clubDarkColorMap[c] = DARK_PALETTE[i % DARK_PALETTE.length];
       });
     }
 
+    function matchesSessionFilter(dateStr) {
+      if (!dateStr) return sessionFilterMode === 'ALL';
+      if (sessionFilterMode === 'ALL') return true;
+      if (sessionFilterMode === 'MULTI') return selectedDates.has(dateStr);
+      if (sessionFilterMode === 'RANGE') {
+        if (sessionStartDate && dateStr < sessionStartDate) return false;
+        if (sessionEndDate && dateStr > sessionEndDate) return false;
+        return true;
+      }
+      return true;
+    }
+
     function getFilteredShots() {
       return allShots.filter(s => {
         if (selectedClub !== 'ALL' && s.club !== selectedClub) return false;
-        if (selectedDate !== 'ALL' && s.date !== selectedDate) return false;
+        if (!matchesSessionFilter(s.date)) return false;
         if (hideFlagged && s.flag && s.flag !== 'OK') return false;
         return true;
       });
@@ -392,6 +570,7 @@
       const lines = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim() !== '');
       if (!lines.length) return [];
 
+      // Detect if Row 1 is a header row or headerless Raw_Shots data (A-U)
       let headerIdx = -1;
       for (let i = 0; i < Math.min(5, lines.length); i++) {
         const cols = splitCSVLine(lines[i]).map(c => c.trim().toLowerCase());
@@ -403,6 +582,7 @@
 
       const shots = [];
       if (headerIdx === -1) {
+        // Headerless Raw_Shots export (Columns A..U)
         for (const line of lines) {
           const r = splitCSVLine(line);
           if (r.length < 16 || !r[2] || !r[2].trim()) continue;
@@ -459,6 +639,7 @@
         };
 
         let startRow = headerIdx + 1;
+        // Skip Garmin R50 units row if present
         if (startRow < lines.length) {
           const sample = lines[startRow].toLowerCase();
           if (sample.includes('mph') || sample.includes('yds') || sample.includes('rpm')) startRow++;
@@ -541,25 +722,95 @@
     // =========================================================================
     // FILTER BAR & KPIs
     // =========================================================================
-    function populateDateFilter() {
-      const sel = document.getElementById('dateFilter');
+    function updateSessionFilterUI() {
       const dates = [...new Set(allShots.map(s => s.date).filter(Boolean))].sort().reverse();
-      sel.innerHTML = `<option value="ALL">All Sessions (${dates.length})</option>` +
-        dates.map(d => `<option value="${d}">${d}</option>`).join('');
-      if (selectedDate !== 'ALL' && !dates.includes(selectedDate)) selectedDate = 'ALL';
-      sel.value = selectedDate;
+      const labelEl = document.getElementById('sessionFilterLabel');
+      const summaryEl = document.getElementById('sessionSelectedSummary');
+      const startEl = document.getElementById('sessionStartDate');
+      const endEl = document.getElementById('sessionEndDate');
+      if (!labelEl) return;
+
+      if (startEl) startEl.value = sessionStartDate;
+      if (endEl) endEl.value = sessionEndDate;
+
+      document.querySelectorAll('#sessionQuickRanges button').forEach(btn => {
+        const active = sessionFilterMode === 'ALL'
+          ? btn.dataset.range === 'ALL'
+          : (sessionFilterMode === 'RANGE' && btn.dataset.range === sessionQuickRange);
+        btn.className = `px-1.5 py-1 rounded text-[10px] font-semibold border cursor-pointer transition ${
+          active
+            ? 'bg-emerald-600 text-white border-emerald-500'
+            : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+        }`;
+      });
+
+      const activeCount = dates.filter(d => matchesSessionFilter(d)).length;
+      if (sessionFilterMode === 'ALL') {
+        labelEl.textContent = `All Sessions (${dates.length})`;
+        if (summaryEl) summaryEl.textContent = `${dates.length} session${dates.length === 1 ? '' : 's'} active`;
+      } else if (sessionFilterMode === 'RANGE') {
+        const rangeLabels = { '7D': 'Last 7d', '30D': 'Last 30d', '90D': 'Last 90d', 'YTD': 'This Year' };
+        labelEl.textContent = rangeLabels[sessionQuickRange] || `${sessionStartDate ? sessionStartDate.slice(5) : 'Start'} → ${sessionEndDate ? sessionEndDate.slice(5) : 'Now'}`;
+        if (summaryEl) summaryEl.textContent = `${activeCount} matching session${activeCount === 1 ? '' : 's'}`;
+      } else {
+        labelEl.textContent = selectedDates.size === 1
+          ? [...selectedDates][0]
+          : `${selectedDates.size} Sessions`;
+        if (summaryEl) summaryEl.textContent = `${selectedDates.size} selected`;
+      }
+    }
+
+    function populateDateFilter() {
+      const listEl = document.getElementById('sessionDateList');
+      const dates = [...new Set(allShots.map(s => s.date).filter(Boolean))].sort().reverse();
+      selectedDates = new Set([...selectedDates].filter(d => dates.includes(d)));
+
+      if (listEl) {
+        listEl.innerHTML = dates.map(d => {
+          const count = allShots.filter(s => s.date === d).length;
+          const checked = sessionFilterMode === 'MULTI' && selectedDates.has(d);
+          return `
+            <label class="flex items-center justify-between gap-2 px-2 py-1 rounded hover:bg-slate-800 cursor-pointer text-[11px] text-slate-200">
+              <span class="inline-flex items-center gap-2">
+                <input type="checkbox" data-session-check="${d}" ${checked ? 'checked' : ''} class="w-3.5 h-3.5 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500" />
+                <span class="font-medium">${d}</span>
+              </span>
+              <span class="text-[10px] text-slate-400 tabular-nums">${count}</span>
+            </label>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-session-check]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const d = cb.dataset.sessionCheck;
+            sessionFilterMode = 'MULTI';
+            sessionQuickRange = 'CUSTOM';
+            sessionStartDate = '';
+            sessionEndDate = '';
+            if (cb.checked) selectedDates.add(d);
+            else selectedDates.delete(d);
+            if (selectedDates.size === 0) {
+              sessionFilterMode = 'ALL';
+              sessionQuickRange = 'ALL';
+            }
+            updateSessionFilterUI();
+            renderAll();
+          });
+        });
+      }
+      updateSessionFilterUI();
     }
 
     function renderClubFilterBar() {
       const bar = document.getElementById('clubFilterBar');
-      const clubs = ['ALL', ...new Set(allShots.map(s => s.club))];
+      const clubs = ['ALL', ...sortClubs(allShots.map(s => s.club))];
       bar.innerHTML = clubs.map(c => {
         const active = selectedClub === c;
-        const label = c === 'ALL' ? `All Clubs (${allShots.length})` : c;
-        return `<button type="button" data-club="${c}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+        const label = c === 'ALL' ? `All (${allShots.length})` : getClubAbbr(c);
+        return `<button type="button" data-club="${c}" title="${c === 'ALL' ? 'All Clubs' : c}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
           active
-            ? 'bg-forest-800 text-white border-forest-800 shadow-sm'
-            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+            : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white'
         }">${label}</button>`;
       }).join('');
       bar.querySelectorAll('button').forEach(btn => {
@@ -580,10 +831,10 @@
         { label: 'Avg Spin', value: fmt(mean(shots.map(s => s.spin)), 0, ' rpm'), sub: `Apex ${fmt(mean(shots.map(s => s.apex)), 1, ' ft')}` }
       ];
       document.getElementById('kpiGrid').innerHTML = cards.map(c => `
-        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">${c.label}</div>
-          <div class="text-xl font-extrabold text-slate-900 mt-1 leading-none">${c.value}</div>
-          <div class="text-[11px] text-slate-400 mt-1.5">${c.sub}</div>
+        <div class="kpi-card bg-[#111A22] border border-slate-800 rounded-2xl p-3.5 shadow-lg">
+          <div class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">${c.label}</div>
+          <div class="text-xl font-extrabold text-slate-100 mt-1 leading-none tabular-nums">${c.value}</div>
+          <div class="text-[11px] font-medium text-slate-400 mt-1.5 tabular-nums">${c.sub}</div>
         </div>
       `).join('');
     }
@@ -604,12 +855,15 @@
         return;
       }
 
-      const uniqueClubs = [...new Set(valid.map(s => s.club))];
+      const uniqueClubs = sortClubs(valid.map(s => s.club));
       legendEl.innerHTML = uniqueClubs.map(c =>
-        `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${clubColorMap[c]}"></span>${c}</span>`
+        `<span title="${c}" class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${clubColorMap[c]}"></span>${getClubAbbr(c)}</span>`
       ).join('');
 
-      const pad = { top: 24, right: 32, bottom: 48, left: 64 };
+      const isMobile = w < 480;
+      const pad = isMobile
+        ? { top: 14, right: 14, bottom: 30, left: 38 }
+        : { top: 24, right: 32, bottom: 48, left: 64 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
@@ -617,30 +871,26 @@
       const pgaCarries = showPgaDispersion
         ? uniqueClubs.map(c => BENCHMARKS[c]?.pgaCarry).filter(v => v != null)
         : [];
+      const pgaDispXs = showPgaDispersion
+        ? uniqueClubs.map(c => BENCHMARKS[c]?.pgaDispX).filter(v => v != null)
+        : [];
       const allCarries = carries.concat(pgaCarries);
       const minY = Math.max(0, Math.floor((Math.min.apply(null, allCarries) - 25) / 25) * 25);
       const maxY = Math.ceil((Math.max.apply(null, allCarries) + 20) / 25) * 25;
-      const absDevs = valid.map(s => Math.abs(s.carryDev));
+      const absDevs = valid.map(s => Math.abs(s.carryDev)).concat(pgaDispXs);
       const maxAbsX = Math.max(25, Math.ceil((Math.max.apply(null, absDevs) + 10) / 10) * 10);
       const xToPx = x => pad.left + ((x + maxAbsX) / (2 * maxAbsX)) * plotW;
       const yToPx = y => pad.top + plotH - ((y - minY) / Math.max(1, maxY - minY)) * plotH;
 
-      ctx.fillStyle = '#182F1B';
-      ctx.fillRect(0, 0, w, h);
-
-      const fwLeft = xToPx(-maxAbsX * 0.52);
-      const fwRight = xToPx(maxAbsX * 0.52);
+      // Full-width mowed fairway stripes (removes dark green rough edges)
       const stripeCount = 10;
       const stripeH = h / stripeCount;
       for (let i = 0; i < stripeCount; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#2D5A27' : '#356B2E';
-        ctx.fillRect(fwLeft, i * stripeH, fwRight - fwLeft, stripeH + 1);
+        ctx.fillRect(0, i * stripeH, w, stripeH + 1);
       }
 
-      ctx.strokeStyle = 'rgba(20, 40, 18, 0.55)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(fwLeft, -4, fwRight - fwLeft, h + 8);
-
+      // Vertical left-to-right distance guide lines from center (0)
       const xStep = maxAbsX <= 30 ? 10 : maxAbsX <= 60 ? 15 : 20;
       ctx.save();
       for (let xv = -Math.floor(maxAbsX / xStep) * xStep; xv <= maxAbsX; xv += xStep) {
@@ -661,6 +911,7 @@
       }
       ctx.restore();
 
+      // Horizontal carry yardage lines
       const yStep = (maxY - minY) > 120 ? 50 : 25;
       ctx.save();
       for (let yv = Math.ceil(minY / yStep) * yStep; yv <= maxY; yv += yStep) {
@@ -680,6 +931,7 @@
       }
       ctx.restore();
 
+      // Plot per-club pixel-accurate 1.5σ covariance ellipses, tracers, dots & means
       const teeX = xToPx(0);
       const teeY = h - pad.bottom;
 
@@ -690,6 +942,7 @@
         const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
         const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
 
+        // Glowing tracer from tee to club mean
         ctx.save();
         ctx.strokeStyle = color;
         ctx.globalAlpha = 0.55;
@@ -700,6 +953,7 @@
         ctx.stroke();
         ctx.restore();
 
+        // 1.5σ Covariance ellipse in pixel space
         if (pts.length >= 3) {
           let sxx = 0, syy = 0, sxy = 0;
           pts.forEach(p => {
@@ -713,8 +967,8 @@
           const l1 = Math.max(25, trace / 2 + disc);
           const l2 = Math.max(25, trace / 2 - disc);
           const angle = Math.atan2(l1 - sxx, sxy);
-          const rx = Math.sqrt(l1) * 1.5;
-          const ry = Math.sqrt(l2) * 1.5;
+          const rx = Math.min(plotW * 0.45, Math.sqrt(l1) * 1.5);
+          const ry = Math.min(plotH * 0.45, Math.sqrt(l2) * 1.5);
 
           ctx.save();
           ctx.translate(mx, my);
@@ -731,6 +985,7 @@
           ctx.restore();
         }
 
+        // Individual shot dots
         pts.forEach(p => {
           ctx.beginPath();
           ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
@@ -742,101 +997,109 @@
           hitTargets.dispersion.push({ x: p.x, y: p.y, shot: p.shot });
         });
 
+        // Glowing club mean marker
         ctx.save();
         ctx.beginPath();
         ctx.arc(mx, my, 6, 0, Math.PI * 2);
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.5;
         ctx.strokeStyle = color;
         ctx.stroke();
         ctx.restore();
       });
 
+      // Red dashed PGA Tour dispersion ellipses (1.5σ to match user ovals)
       if (showPgaDispersion) {
-        uniqueClubs.forEach(club => {
+        uniqueClubs.forEach((club, idx) => {
           const b = BENCHMARKS[club];
           if (!b || !b.pgaCarry) return;
-
           const px = xToPx(0);
           const py = yToPx(b.pgaCarry);
-          const isWood = /driver|wood/i.test(club);
-          const rxYd = isWood ? 12 : /iron/i.test(club) ? 7 : 5;
-          const ryYd = isWood ? 8 : /iron/i.test(club) ? 5 : 4;
-          const rx = Math.max(10, Math.abs(xToPx(rxYd) - xToPx(0)));
-          const ry = Math.max(8, Math.abs(yToPx(b.pgaCarry + ryYd) - yToPx(b.pgaCarry)));
+          const rx = ((b.pgaDispX || 6) * 1.5 / (2 * maxAbsX)) * plotW;
+          const ry = ((b.pgaDispY || 4) * 1.5 / Math.max(1, maxY - minY)) * plotH;
 
           ctx.save();
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
           ctx.strokeStyle = '#EF4444';
-          ctx.lineWidth = 2;
           ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.ellipse(px, py, Math.max(4, rx), Math.max(4, ry), 0, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.restore();
 
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(Math.PI / 4);
+          // Center diamond marker
+          ctx.setLineDash([]);
           ctx.fillStyle = '#EF4444';
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 1.3;
-          ctx.fillRect(-3.8, -3.8, 7.6, 7.6);
-          ctx.strokeRect(-3.8, -3.8, 7.6, 7.6);
-          ctx.restore();
-
-          const shortClub = club.replace(' Iron', 'I').replace('Pitching Wedge', 'PW').replace('Gap Wedge', 'GW').replace('Sand Wedge', 'SW').replace('3 Wood', '3W').replace('Driver', 'DR');
-          const label = `PGA ${shortClub}: ${b.pgaCarry}yd`;
-          ctx.save();
-          ctx.font = '700 9.5px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          const ly = Math.max(pad.top + 10, py - ry - 8);
-          const lw = ctx.measureText(label).width + 8;
-          ctx.fillStyle = 'rgba(254, 242, 242, 0.94)';
-          ctx.strokeStyle = '#EF4444';
-          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.roundRect(px - lw / 2, ly - 9, lw, 13, 4);
+          ctx.moveTo(px, py - 5);
+          ctx.lineTo(px + 5, py);
+          ctx.lineTo(px, py + 5);
+          ctx.lineTo(px - 5, py);
+          ctx.closePath();
           ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1;
           ctx.stroke();
-          ctx.fillStyle = '#B91C1C';
-          ctx.fillText(label, px, ly + 1);
+
+          // Staggered pill label showing PGA carry average
+          const lbl = `${getClubAbbr(club)} PGA ${b.pgaCarry}y`;
+          ctx.font = '700 9.5px Inter, sans-serif';
+          const tw = ctx.measureText(lbl).width + 10;
+          const side = idx % 2 === 0 ? 1 : -1;
+          const lx = Math.min(w - pad.right - tw / 2, Math.max(pad.left + tw / 2, px + side * (Math.max(4, rx) + tw / 2 + 6)));
+          const ly = Math.max(pad.top + 10, Math.min(h - pad.bottom - 10, py));
+
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(lx - tw / 2, ly - 8, tw, 16, 8);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.fillText(lbl, lx, ly + 3.5);
           ctx.restore();
         });
       }
 
       summaryEl.innerHTML = `
-        <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+        <table class="w-full text-left border-collapse text-[10.5px] sm:text-xs">
           <thead>
-            <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
-              <th class="py-1.5 pr-3 font-semibold">Club</th>
-              <th class="py-1.5 px-2 text-right font-semibold">Shots</th>
-              <th class="py-1.5 px-2 text-right font-semibold">Avg Carry</th>
-              <th class="py-1.5 px-2 text-right font-semibold">Dist Dev</th>
-              <th class="py-1.5 pl-2 text-right font-semibold">Side Dev</th>
+            <tr class="border-b border-slate-700 text-slate-300 uppercase text-[9px] sm:text-[10px] tracking-tight sm:tracking-wider leading-tight">
+              <th class="py-1.5 pl-1 pr-1 font-semibold">Club</th>
+              <th class="py-1.5 px-1 text-right font-semibold">Shots</th>
+              <th class="py-1.5 px-1 text-right font-semibold">Avg Carry<br><span class="font-medium text-slate-400">(${showPgaDispersion ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Dist Dev ±<br><span class="font-medium text-slate-400">(${showPgaDispersion ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 pl-1 pr-1 text-right font-semibold">Side Dev ±<br><span class="font-medium text-slate-400">(${showPgaDispersion ? 'PGA' : 'dev'})</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${uniqueClubs.map(club => {
               const cs = valid.filter(s => s.club === club);
+              const b = BENCHMARKS[club] || {};
               const avgC = mean(cs.map(s => s.carry));
               const sdC = stdDev(cs.map(s => s.carry));
-              const avgS = mean(cs.map(s => s.carryDev));
               const sdS = stdDev(cs.map(s => s.carryDev));
-              const sideBias = avgS !== null ? `${Math.abs(avgS).toFixed(1)} ${avgS >= 0 ? 'R' : 'L'}` : '—';
+
+              const carryComp = showPgaDispersion
+                ? (b.pgaCarry ? b.pgaCarry + 'y' : '—')
+                : (sdC !== null ? '±' + sdC.toFixed(1) : '—');
+              const distComp = showPgaDispersion
+                ? (b.pgaDispY ? '±' + b.pgaDispY.toFixed(1) : '—')
+                : (sdC !== null ? '±' + sdC.toFixed(1) : '—');
+              const sideComp = showPgaDispersion
+                ? (b.pgaDispX ? '±' + b.pgaDispX.toFixed(1) : '—')
+                : (sdS !== null ? '±' + sdS.toFixed(1) : '—');
+
               return `
-                <tr class="hover:bg-slate-50">
-                  <td class="py-1.5 pr-3 font-bold text-slate-900">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span class="w-2.5 h-2.5 rounded-full" style="background:${clubColorMap[club]}"></span>${club}
+                <tr class="hover:bg-slate-800/60 leading-tight">
+                  <td title="${club}" class="py-1.5 pl-1 pr-1 font-bold text-slate-100 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${clubDarkColorMap[club]}"></span>${getClubAbbr(club)}
                     </span>
                   </td>
-                  <td class="py-1.5 px-2 text-right text-slate-600">${cs.length}</td>
-                  <td class="py-1.5 px-2 text-right font-semibold text-slate-900">${fmt(avgC, 1, ' yds')}</td>
-                  <td class="py-1.5 px-2 text-right text-slate-700">${sdC !== null ? `±${sdC.toFixed(1)} yds` : '—'}</td>
-                  <td class="py-1.5 pl-2 text-right text-slate-700">${sideBias}${sdS !== null ? ` <span class="text-slate-400">(±${sdS.toFixed(1)})</span>` : ''}</td>
+                  <td class="py-1.5 px-1 text-right text-slate-300 whitespace-nowrap tabular-nums">${cs.length}</td>
+                  <td class="py-1.5 px-1 text-right font-semibold text-slate-100 whitespace-nowrap tabular-nums">${fmt(avgC, 1, 'y')}<div class="text-[9px] text-slate-400 font-normal">${carryComp}</div></td>
+                  <td class="py-1.5 px-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${sdC !== null ? '±' + sdC.toFixed(1) : '—'}<div class="text-[9px] text-slate-400 font-normal">${distComp}</div></td>
+                  <td class="py-1.5 pl-1 pr-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${sdS !== null ? '±' + sdS.toFixed(1) : '—'}<div class="text-[9px] text-slate-400 font-normal">${sideComp}</div></td>
                 </tr>
               `;
             }).join('')}
@@ -846,7 +1109,7 @@
     }
 
     // =========================================================================
-    // CHART 2: SIDE-VIEW SHOT TRAJECTORY
+    // CHART 2: SIDE-VIEW SHOT TRAJECTORY (APEX DOT ALIGNED TO CURVE PEAK)
     // =========================================================================
     function drawTrajectoryChart(shots) {
       const { ctx, w, h } = setupCanvas('trajectoryCanvas');
@@ -859,8 +1122,11 @@
         return;
       }
 
-      const uniqueClubs = [...new Set(valid.map(s => s.club))];
-      const pad = { top: 20, right: 18, bottom: 32, left: 42 };
+      const uniqueClubs = sortClubs(valid.map(s => s.club));
+      const isMobile = w < 480;
+      const pad = isMobile
+        ? { top: 14, right: 12, bottom: 26, left: 34 }
+        : { top: 20, right: 18, bottom: 32, left: 42 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
@@ -877,21 +1143,23 @@
       const xToPx = x => pad.left + (x / maxCarry) * plotW;
       const yToPx = y => pad.top + plotH - (y / maxApex) * plotH;
 
-      ctx.strokeStyle = '#E2E8F0';
+      // Grid (dark mode)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
       for (let yv = 0; yv <= maxApex; yv += 20) {
         const py = yToPx(yv);
         ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(w - pad.right, py); ctx.stroke();
-        ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillStyle = '#CBD5E1'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'right';
         ctx.fillText(`${yv}ft`, pad.left - 6, py + 3);
       }
       for (let xv = 0; xv <= maxCarry; xv += 50) {
         const px = xToPx(xv);
         ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, h - pad.bottom); ctx.stroke();
-        ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#CBD5E1'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(`${xv}yd`, px, h - 10);
       }
 
+      // Skewed parabolic arcs & exact mathematical apex peak
       const peakT = Math.pow(0.5, 1 / 0.85);
       valid.forEach(s => {
         const color = clubDarkColorMap[s.club] || '#0284C7';
@@ -911,27 +1179,49 @@
         ctx.stroke();
         ctx.restore();
 
+        // Apex peak marker
         const ax = xToPx(s.carry * peakT);
         const ay = yToPx(s.apex);
         ctx.beginPath();
-        ctx.arc(ax, ay, 3.8, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 3.2, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.stroke();
         hitTargets.trajectory.push({ x: ax, y: ay, shot: s });
       });
 
+      // Bold mean trajectory arc per club
+      uniqueClubs.forEach(club => {
+        const cs = valid.filter(s => s.club === club);
+        const avgCarry = mean(cs.map(s => s.carry));
+        const avgApex = mean(cs.map(s => s.apex));
+        if (!avgCarry || !avgApex) return;
+        const color = clubDarkColorMap[club] || '#0284C7';
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40;
+          const u = Math.pow(t, 0.85);
+          const x = avgCarry * t;
+          const y = 4 * avgApex * u * (1 - u);
+          if (i === 0) ctx.moveTo(xToPx(x), yToPx(y));
+          else ctx.lineTo(xToPx(x), yToPx(y));
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Red dashed PGA Tour trajectory arcs
       if (showPgaTrajectory) {
         uniqueClubs.forEach(club => {
           const b = BENCHMARKS[club];
           if (!b || !b.pgaCarry || !b.pgaApex) return;
-
           ctx.save();
           ctx.strokeStyle = '#EF4444';
-          ctx.setLineDash([6, 4]);
-          ctx.lineWidth = 2.2;
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
           for (let i = 0; i <= 40; i++) {
             const t = i / 40;
@@ -942,72 +1232,84 @@
             else ctx.lineTo(xToPx(x), yToPx(y));
           }
           ctx.stroke();
-          ctx.restore();
 
-          const pax = xToPx(b.pgaCarry * peakT);
-          const pay = yToPx(b.pgaApex);
-          ctx.save();
-          ctx.translate(pax, pay);
-          ctx.rotate(Math.PI / 4);
+          // Red PGA apex peak dot & label
+          const ax = xToPx(b.pgaCarry * peakT);
+          const ay = yToPx(b.pgaApex);
+          ctx.setLineDash([]);
           ctx.fillStyle = '#EF4444';
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 1.3;
-          ctx.fillRect(-4, -4, 8, 8);
-          ctx.strokeRect(-4, -4, 8, 8);
-          ctx.restore();
-
-          const shortClub = club.replace(' Iron', 'I').replace('Pitching Wedge', 'PW').replace('Gap Wedge', 'GW').replace('Sand Wedge', 'SW').replace('3 Wood', '3W').replace('Driver', 'DR');
-          ctx.save();
-          ctx.font = '700 9.5px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          const label = `PGA ${shortClub}: ${b.pgaApex}ft / ${b.pgaCarry}yd`;
-          const ly = Math.max(pad.top + 10, pay - 10);
-          const lw = ctx.measureText(label).width + 8;
-          ctx.fillStyle = 'rgba(254, 242, 242, 0.94)';
-          ctx.strokeStyle = '#EF4444';
-          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.roundRect(pax - lw / 2, ly - 9, lw, 13, 4);
+          ctx.arc(ax, ay, 3.8, 0, Math.PI * 2);
           ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.2;
           ctx.stroke();
-          ctx.fillStyle = '#B91C1C';
-          ctx.fillText(label, pax, ly + 1);
+
+          const lbl = `${getClubAbbr(club)} ${b.pgaApex}ft`;
+          ctx.font = '700 9.5px Inter, sans-serif';
+          const tw = ctx.measureText(lbl).width + 8;
+          const ly = Math.max(pad.top + 8, ay - 14);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(ax - tw / 2, ly - 7, tw, 14, 7);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.fillText(lbl, ax, ly + 3.2);
           ctx.restore();
         });
       }
 
       summaryEl.innerHTML = `
-        <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+        <table class="w-full text-left border-collapse text-[10.5px] sm:text-xs">
           <thead>
-            <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
-              <th class="py-1.5 pr-2 font-semibold">Club</th>
-              <th class="py-1.5 px-1.5 text-right font-semibold">Launch (±)</th>
-              <th class="py-1.5 px-1.5 text-right font-semibold">Club Spd (±)</th>
-              <th class="py-1.5 px-1.5 text-right font-semibold">Ball Spd (±)</th>
-              <th class="py-1.5 px-1.5 text-right font-semibold">Smash</th>
-              <th class="py-1.5 pl-1.5 text-right font-semibold">Apex (±)</th>
+            <tr class="border-b border-slate-700 text-slate-300 uppercase text-[9px] sm:text-[10px] tracking-tight sm:tracking-wider leading-tight">
+              <th class="py-1.5 pl-1 pr-1 font-semibold">Club</th>
+              <th class="py-1.5 px-1 text-right font-semibold">Launch<br><span class="font-medium text-slate-400">(${showPgaTrajectory ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Club<br><span class="font-medium text-slate-400">(${showPgaTrajectory ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Ball<br><span class="font-medium text-slate-400">(${showPgaTrajectory ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Smash<br><span class="font-medium text-slate-400">(${showPgaTrajectory ? 'PGA' : 'dev'})</span></th>
+              <th class="py-1.5 pl-1 pr-1 text-right font-semibold">Apex<br><span class="font-medium text-slate-400">(${showPgaTrajectory ? 'PGA' : 'dev'})</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${uniqueClubs.map(club => {
               const cs = valid.filter(s => s.club === club);
+              const b = BENCHMARKS[club] || {};
               const lM = mean(cs.map(s => s.launch)), lS = stdDev(cs.map(s => s.launch));
               const cM = mean(cs.map(s => s.clubSpeed)), cS = stdDev(cs.map(s => s.clubSpeed));
               const bM = mean(cs.map(s => s.ballSpeed)), bS = stdDev(cs.map(s => s.ballSpeed));
-              const sm = mean(cs.map(s => s.smash));
+              const sm = mean(cs.map(s => s.smash)), smS = stdDev(cs.map(s => s.smash));
               const aM = mean(cs.map(s => s.apex)), aS = stdDev(cs.map(s => s.apex));
+
+              const lComp = showPgaTrajectory
+                ? (b.pgaLaunch ? b.pgaLaunch + '°' : '—')
+                : (lS !== null ? '±' + lS.toFixed(1) : '—');
+              const cComp = showPgaTrajectory
+                ? (b.pgaClubSpeed ? b.pgaClubSpeed : '—')
+                : (cS !== null ? '±' + cS.toFixed(1) : '—');
+              const bComp = showPgaTrajectory
+                ? (b.pgaBallSpeed ? b.pgaBallSpeed : '—')
+                : (bS !== null ? '±' + bS.toFixed(1) : '—');
+              const smComp = showPgaTrajectory
+                ? (b.pgaSmash ? b.pgaSmash : '—')
+                : (smS !== null ? '±' + smS.toFixed(2) : '—');
+              const aComp = showPgaTrajectory
+                ? (b.pgaApex ? b.pgaApex + 'ft' : '—')
+                : (aS !== null ? '±' + aS.toFixed(1) : '—');
+
               return `
-                <tr class="hover:bg-slate-50">
-                  <td class="py-1.5 pr-2 font-bold text-slate-900">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span class="w-2.5 h-2.5 rounded-full" style="background:${clubDarkColorMap[club]}"></span>${club}
+                <tr class="hover:bg-slate-800/60 leading-tight">
+                  <td title="${club}" class="py-1.5 pl-1 pr-1 font-bold text-slate-100 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${clubDarkColorMap[club]}"></span>${getClubAbbr(club)}
                     </span>
                   </td>
-                  <td class="py-1.5 px-1.5 text-right text-slate-800">${fmt(lM,1,'°')}${lS !== null ? ` <span class="text-slate-400">(±${lS.toFixed(1)})</span>` : ''}</td>
-                  <td class="py-1.5 px-1.5 text-right text-slate-800">${fmt(cM,1)}${cS !== null ? ` <span class="text-slate-400">(±${cS.toFixed(1)})</span>` : ''}</td>
-                  <td class="py-1.5 px-1.5 text-right text-slate-800">${fmt(bM,1)}${bS !== null ? ` <span class="text-slate-400">(±${bS.toFixed(1)})</span>` : ''}</td>
-                  <td class="py-1.5 px-1.5 text-right font-semibold text-slate-900">${fmt(sm, 2)}</td>
-                  <td class="py-1.5 pl-1.5 text-right text-slate-800">${fmt(aM,1,'ft')}${aS !== null ? ` <span class="text-slate-400">(±${aS.toFixed(1)})</span>` : ''}</td>
+                  <td class="py-1.5 px-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${fmt(lM, 1, '°')}<div class="text-[9px] text-slate-400 font-normal">${lComp}</div></td>
+                  <td class="py-1.5 px-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${fmt(cM, 1)}<div class="text-[9px] text-slate-400 font-normal">${cComp}</div></td>
+                  <td class="py-1.5 px-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${fmt(bM, 1)}<div class="text-[9px] text-slate-400 font-normal">${bComp}</div></td>
+                  <td class="py-1.5 px-1 text-right font-semibold text-slate-100 whitespace-nowrap tabular-nums">${fmt(sm, 2)}<div class="text-[9px] text-slate-400 font-normal">${smComp}</div></td>
+                  <td class="py-1.5 pl-1 pr-1 text-right text-slate-200 whitespace-nowrap tabular-nums">${fmt(aM, 1, 'ft')}<div class="text-[9px] text-slate-400 font-normal">${aComp}</div></td>
                 </tr>
               `;
             }).join('')}
@@ -1017,7 +1319,7 @@
     }
 
     // =========================================================================
-    // CHART 3: FORESIGHT-STYLE HORIZONTAL GOLF CLUB IMPACT VISUAL
+    // CHART 5: FORESIGHT-STYLE HORIZONTAL GOLF CLUB IMPACT VISUAL
     // =========================================================================
     function drawImpactChart(shots) {
       const { ctx, w, h } = setupCanvas('impactCanvas');
@@ -1032,7 +1334,7 @@
         return;
       }
 
-      const uniqueClubs = [...new Set(valid.map(s => s.club))];
+      const uniqueClubs = sortClubs(valid.map(s => s.club));
       const heroShots = selectedClub === 'ALL' ? valid : valid.filter(s => s.club === selectedClub);
       const avgPath = mean(heroShots.map(s => s.path)) ?? 0;
       const avgFace = mean(heroShots.map(s => s.face)) ?? 0;
@@ -1040,6 +1342,9 @@
       const avgLaunchDir = mean(heroShots.map(s => s.launchDir));
       const avgSpin = mean(heroShots.map(s => s.spin));
       const avgSpinAxis = mean(heroShots.map(s => s.spinAxis));
+      const avgBackspin = avgSpin !== null
+        ? (avgSpinAxis !== null ? avgSpin * Math.cos(avgSpinAxis * Math.PI / 180) : avgSpin)
+        : null;
       const avgSidespin = (avgSpin !== null && avgSpinAxis !== null)
         ? avgSpin * Math.sin(avgSpinAxis * Math.PI / 180)
         : null;
@@ -1050,16 +1355,19 @@
         <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 border-t border-dashed border-slate-400 inline-block"></span>Target Line</span>
       `;
 
+      // Dark Foresight-style background with subtle radial glow
       const bg = ctx.createRadialGradient(w * 0.42, h * 0.52, 20, w * 0.45, h * 0.52, Math.max(w, h) * 0.65);
       bg.addColorStop(0, '#18212B');
       bg.addColorStop(1, '#0A0F14');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
+      // Impact center (left-to-right target orientation matching Foresight)
       const cx = w * 0.36;
       const cy = h * 0.52;
       const lineLen = Math.min(w * 0.32, 240);
 
+      // Horizontal dashed target line (0° = straight right) & vertical square face line
       ctx.save();
       ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
       ctx.setLineDash([6, 6]);
@@ -1072,15 +1380,18 @@
       ctx.stroke();
       ctx.restore();
 
+      // Target direction label
       ctx.fillStyle = 'rgba(203, 213, 225, 0.55)';
       ctx.font = '600 9.5px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText('TARGET LINE (0°) →', w - 24, cy - 8);
 
+      // Angles in canvas radians (right = 0 rad; +deg = right/open = clockwise)
       const pathRad = (avgPath * Math.PI) / 180;
       const faceRad = (avgFace * Math.PI) / 180;
       const launchRad = ((avgLaunchDir ?? avgFace) * Math.PI) / 180;
 
+      // 1. Face-to-Path shaded wedge between path and face normals
       const startA = Math.min(pathRad, faceRad);
       const endA = Math.max(pathRad, faceRad);
       ctx.save();
@@ -1097,6 +1408,7 @@
       ctx.stroke();
       ctx.restore();
 
+      // 2. Club Path red vector (passing through impact left -> right)
       ctx.save();
       ctx.strokeStyle = '#EF4444';
       ctx.lineWidth = 2.4;
@@ -1115,6 +1427,7 @@
       ctx.fill();
       ctx.restore();
 
+      // 3. Club Face angle line (perpendicular to face, showing where face points)
       ctx.save();
       ctx.strokeStyle = '#38BDF8';
       ctx.lineWidth = 2.2;
@@ -1124,9 +1437,11 @@
       ctx.stroke();
       ctx.restore();
 
+      // 4. Stylized Top-Down Golf Clubhead (facing right toward ball, rotated by Face Angle)
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(faceRad);
+      // Shaft / hosel extending up (heel side for RH golfer)
       const shaftGrad = ctx.createLinearGradient(-4, -36, 4, -76);
       shaftGrad.addColorStop(0, '#94A3B8');
       shaftGrad.addColorStop(1, '#334155');
@@ -1137,6 +1452,7 @@
       ctx.moveTo(-4, -44);
       ctx.lineTo(-4, -74);
       ctx.stroke();
+      // Clubhead body
       const isDriver = /driver|wood/i.test(selectedClub === 'ALL' ? '' : selectedClub);
       const headGrad = ctx.createLinearGradient(-56, -42, 0, 42);
       headGrad.addColorStop(0, '#475569');
@@ -1147,93 +1463,112 @@
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       if (isDriver) {
-        ctx.roundRect(-62, -46, 58, 92, [44, 6, 6, 44]);
+        ctx.roundRect(-52, -38, 52, 76, 22);
       } else {
-        ctx.roundRect(-24, -46, 22, 92, [10, 4, 4, 10]);
+        ctx.roundRect(-22, -40, 22, 80, 6);
       }
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-2, -44);
-      ctx.lineTo(-2, 44);
-      ctx.stroke();
       ctx.restore();
 
-      const drawBall = (bx, by, r) => {
-        const g = ctx.createRadialGradient(bx - r * 0.3, by - r * 0.3, 1, bx, by, r);
-        g.addColorStop(0, '#FFFFFF');
-        g.addColorStop(0.7, '#CBD5E1');
-        g.addColorStop(1, '#64748B');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(bx, by, r, 0, Math.PI * 2);
-        ctx.fill();
-      };
-      drawBall(cx + 18, cy, 16);
-      const launchDist = Math.min(w * 0.20, 118);
-      const lx = cx + 18 + Math.cos(launchRad) * launchDist;
-      const ly = cy + Math.sin(launchRad) * launchDist;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(cx + 34, cy);
-      ctx.lineTo(lx - 14, ly);
-      ctx.stroke();
-      ctx.restore();
-      drawBall(lx, ly, 14);
-
-      const pathDir = avgPath > 0.05 ? 'Path In to Out' : avgPath < -0.05 ? 'Path Out to In' : 'Neutral Path';
-      const faceDir = avgFace > 0.05 ? 'Face Open' : avgFace < -0.05 ? 'Face Closed' : 'Face Square';
+      // 5. Foresight-style Callout Labels (non-overlapping responsive 4-panel footer bar)
+      const pathDir = avgPath > 0.05 ? 'In-Out' : avgPath < -0.05 ? 'Out-In' : 'Neutral';
+      const faceDir = avgFace > 0.05 ? 'Open' : avgFace < -0.05 ? 'Closed' : 'Square';
       const ftpDir = avgFtp > 0.05 ? 'Open to Path' : avgFtp < -0.05 ? 'Closed to Path' : 'Square to Path';
+      const ssTxt = avgSidespin !== null ? `${Math.round(Math.abs(avgSidespin))} ${avgSidespin >= 0 ? 'R' : 'L'}` : '—';
+      const ldTxt = avgLaunchDir !== null ? `${Math.abs(avgLaunchDir).toFixed(1)}° ${avgLaunchDir >= 0 ? 'R' : 'L'}` : '—';
 
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#38BDF8';
-      ctx.font = '700 11px Inter, sans-serif';
-      ctx.fillText('Club Path', 22, h - 42);
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '800 15px Inter, sans-serif';
-      ctx.fillText(`${avgPath > 0 ? '+' : ''}${avgPath.toFixed(1)}° ${pathDir}`, 22, h - 22);
+      const isNarrow = w < 520;
+      const barH = isNarrow ? 50 : 54;
+      const barY = h - barH;
+      const colW = w / 4;
+
+      // Translucent dark footer backdrop for crisp legibility
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 15, 20, 0.88)';
+      ctx.fillRect(0, barY, w, barH);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, barY);
+      ctx.lineTo(w, barY);
+      ctx.moveTo(colW, barY + 8);
+      ctx.lineTo(colW, h - 8);
+      ctx.moveTo(colW * 2, barY + 8);
+      ctx.lineTo(colW * 2, h - 8);
+      ctx.moveTo(colW * 3, barY + 8);
+      ctx.lineTo(colW * 3, h - 8);
+      ctx.stroke();
+
+      const lblFont = isNarrow ? '700 8px Inter, sans-serif' : '700 10px Inter, sans-serif';
+      const valFont = isNarrow ? '800 10.5px Inter, sans-serif' : '800 13px Inter, sans-serif';
+      const subFont = isNarrow ? '500 8px Inter, sans-serif' : '500 9.5px Inter, sans-serif';
+      const lblY = barY + (isNarrow ? 15 : 17);
+      const valY = barY + (isNarrow ? 31 : 35);
+      const subY = barY + (isNarrow ? 43 : 47);
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#38BDF8';
-      ctx.font = '700 11px Inter, sans-serif';
-      ctx.fillText('Face to Target', cx + 22, h - 42);
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '800 15px Inter, sans-serif';
-      ctx.fillText(`${avgFace > 0 ? '+' : ''}${avgFace.toFixed(1)}° ${faceDir}`, cx + 22, h - 22);
 
-      ctx.textAlign = 'right';
-      ctx.fillStyle = Math.abs(avgFtp) <= 3 ? '#34D399' : '#FB7185';
-      ctx.font = '700 11px Inter, sans-serif';
-      ctx.fillText('Face to Path', w - 22, 34);
+      // Panel 1: Club Path
+      const c1 = colW * 0.5;
+      ctx.fillStyle = '#EF4444';
+      ctx.font = lblFont;
+      ctx.fillText('CLUB PATH', c1, lblY);
       ctx.fillStyle = '#F8FAFC';
-      ctx.font = '800 18px Inter, sans-serif';
-      ctx.fillText(`${avgFtp > 0 ? '+' : ''}${avgFtp.toFixed(1)}°`, w - 22, 55);
+      ctx.font = valFont;
+      ctx.fillText(`${avgPath > 0 ? '+' : ''}${avgPath.toFixed(1)}°`, c1, valY);
       ctx.fillStyle = '#94A3B8';
-      ctx.font = '600 10px Inter, sans-serif';
-      ctx.fillText(ftpDir, w - 22, 70);
+      ctx.font = subFont;
+      ctx.fillText(pathDir, c1, subY);
 
-      const ssTxt = avgSidespin !== null ? `${Math.round(Math.abs(avgSidespin))} rpm ${avgSidespin >= 0 ? 'R' : 'L'}` : '—';
-      const ldTxt = avgLaunchDir !== null ? `${Math.abs(avgLaunchDir).toFixed(1)}° ${avgLaunchDir >= 0 ? 'R' : 'L'}` : '—';
+      // Panel 2: Face Angle
+      const c2 = colW * 1.5;
       ctx.fillStyle = '#38BDF8';
-      ctx.font = '700 11px Inter, sans-serif';
-      ctx.fillText('Side Spin  •  Launch Dir', w - 22, h - 42);
+      ctx.font = lblFont;
+      ctx.fillText('FACE ANGLE', c2, lblY);
       ctx.fillStyle = '#F8FAFC';
-      ctx.font = '800 14px Inter, sans-serif';
-      ctx.fillText(`${ssTxt}   •   ${ldTxt}`, w - 22, h - 22);
+      ctx.font = valFont;
+      ctx.fillText(`${avgFace > 0 ? '+' : ''}${avgFace.toFixed(1)}°`, c2, valY);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = subFont;
+      ctx.fillText(faceDir, c2, subY);
 
+      // Panel 3: Face to Path
+      const c3 = colW * 2.5;
+      ctx.fillStyle = Math.abs(avgFtp) <= 3 ? '#34D399' : '#FB7185';
+      ctx.font = lblFont;
+      ctx.fillText('FACE TO PATH', c3, lblY);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = valFont;
+      ctx.fillText(`${avgFtp > 0 ? '+' : ''}${avgFtp.toFixed(1)}°`, c3, valY);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = subFont;
+      ctx.fillText(isNarrow ? (avgFtp > 0.05 ? 'Open' : avgFtp < -0.05 ? 'Closed' : 'Square') : ftpDir, c3, subY);
+
+      // Panel 4: Spin & Launch
+      const c4 = colW * 3.5;
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = lblFont;
+      ctx.fillText(isNarrow ? 'SPIN • LAUNCH' : 'SPIN • LAUNCH', c4, lblY);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = valFont;
+      ctx.fillText(`${ssTxt} • ${ldTxt}`, c4, valY);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = subFont;
+      ctx.fillText(isNarrow ? 'rpm • deg' : 'Side rpm • Dir deg', c4, subY);
+
+      ctx.restore();
+
+      // Top-left active club badge
       ctx.textAlign = 'left';
       ctx.fillStyle = '#E2E8F0';
       ctx.font = '700 12px Inter, sans-serif';
-      ctx.fillText(`${selectedClub === 'ALL' ? 'All Filtered Clubs' : selectedClub}  •  ${heroShots.length} tracked shots`, 22, 28);
+      ctx.fillText(`${selectedClub === 'ALL' ? 'All Filtered Clubs' : getClubAbbr(selectedClub)}  •  ${heroShots.length} tracked shots`, 22, 28);
 
       summaryEl.innerHTML = `
         <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
           <thead>
-            <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
+            <tr class="border-b border-slate-700 text-slate-300 uppercase text-[10px] tracking-wider">
               <th class="py-1.5 pr-3 font-semibold">Club</th>
               <th class="py-1.5 px-2 text-right font-semibold">Tracked</th>
               <th class="py-1.5 px-2 text-right font-semibold">Avg Club Path</th>
@@ -1244,7 +1579,7 @@
               <th class="py-1.5 pl-2 text-right font-semibold">Shot Shape</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${uniqueClubs.map(club => {
               const cShots = valid.filter(s => s.club === club);
               const p = mean(cShots.map(s => s.path));
@@ -1261,18 +1596,18 @@
                 spinAxis: sa
               });
               return `
-                <tr class="hover:bg-slate-50/80">
-                  <td class="py-2 pr-3 font-bold text-slate-900">
+                <tr class="hover:bg-slate-800/60">
+                  <td title="${club}" class="py-2 pr-3 font-bold text-slate-100">
                     <span class="inline-flex items-center gap-1.5">
-                      <span class="w-2.5 h-2.5 rounded-full" style="background:${clubDarkColorMap[club]}"></span>${club}
+                      <span class="w-2.5 h-2.5 rounded-full" style="background:${clubDarkColorMap[club]}"></span>${getClubAbbr(club)}
                     </span>
                   </td>
-                  <td class="py-2 px-2 text-right text-slate-600">${cShots.length}</td>
-                  <td class="py-2 px-2 text-right font-semibold text-rose-700">${p > 0 ? '+' : ''}${fmt(p, 1, '°')}</td>
-                  <td class="py-2 px-2 text-right font-semibold text-sky-700">${f > 0 ? '+' : ''}${fmt(f, 1, '°')}</td>
-                  <td class="py-2 px-2 text-right font-semibold ${Math.abs(ftp) <= 3 ? 'text-emerald-700' : 'text-rose-700'}">${ftp > 0 ? '+' : ''}${fmt(ftp, 1, '°')}</td>
-                  <td class="py-2 px-2 text-right text-slate-700">${bs !== null ? Math.round(bs).toLocaleString() + ' rpm' : '—'}</td>
-                  <td class="py-2 px-2 text-right text-slate-700">${ss !== null ? `${Math.round(Math.abs(ss)).toLocaleString()} ${ss >= 0 ? 'R' : 'L'}` : '—'}</td>
+                  <td class="py-2 px-2 text-right text-slate-300 tabular-nums">${cShots.length}</td>
+                  <td class="py-2 px-2 text-right font-semibold text-rose-400 tabular-nums">${p > 0 ? '+' : ''}${fmt(p, 1, '°')}</td>
+                  <td class="py-2 px-2 text-right font-semibold text-sky-400 tabular-nums">${f > 0 ? '+' : ''}${fmt(f, 1, '°')}</td>
+                  <td class="py-2 px-2 text-right font-semibold ${Math.abs(ftp) <= 3 ? 'text-emerald-400' : 'text-rose-400'} tabular-nums">${ftp > 0 ? '+' : ''}${fmt(ftp, 1, '°')}</td>
+                  <td class="py-2 px-2 text-right text-slate-200 tabular-nums">${bs !== null ? Math.round(bs).toLocaleString() + ' rpm' : '—'}</td>
+                  <td class="py-2 px-2 text-right text-slate-200 tabular-nums">${ss !== null ? `${Math.round(Math.abs(ss)).toLocaleString()} ${ss >= 0 ? 'R' : 'L'}` : '—'}</td>
                   <td class="py-2 pl-2 text-right">
                     <span title="${tag.title}" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${tag.cls}">${tag.label}</span>
                   </td>
@@ -1287,6 +1622,11 @@
     // =========================================================================
     // BENCHMARK & SHOT LOG TABLES
     // =========================================================================
+    /**
+     * JavaScript port of the RK4 3D golf ball flight physics simulator.
+     * Computes downrange carry (yds), offline distance (+ right, - left),
+     * and lateral curve relative to the initial launch line.
+     */
     function simulateGolfShot(ballSpeedMph, launchAngleDeg, launchDirDeg, spinRpm, spinAxisDeg, altitudeFt = 0, tempF = 70, dt = 0.02) {
       if (ballSpeedMph === null || launchAngleDeg === null || launchDirDeg === null || spinRpm === null || spinAxisDeg === null) {
         return null;
@@ -1333,6 +1673,7 @@
         const fyDrag = -qArea * cd * vhy;
         const fzDrag = -qArea * cd * vhz;
 
+        // Cross product: spin_axis x v_hat
         const cx = sy * vhz - sz * vhy;
         const cy = sz * vhx - sx * vhz;
         const cz = sx * vhy - sy * vhx;
@@ -1389,7 +1730,7 @@
       if (!sim) return { label: '—', cls: 'bg-slate-100 text-slate-400', title: 'Insufficient flight data' };
 
       const dir = s.launchDir;
-      const curve = sim.curveYards;
+      const curve = sim.curveYards; // + right, - left relative to launch line
       const absCurve = Math.abs(curve);
       const startRight = dir > 1.5;
       const startLeft = dir < -1.5;
@@ -1424,39 +1765,43 @@
     }
 
     function renderBenchmarkTable(shots) {
-      const clubs = [...new Set(shots.map(s => s.club))];
+      const clubs = sortClubs(shots.map(s => s.club));
       document.getElementById('benchmarkTable').innerHTML = `
-        <table class="w-full text-left border-collapse text-xs whitespace-nowrap rounded-xl overflow-hidden border border-forest-600/20 bg-white">
+        <table class="w-full text-left border-collapse text-[10.5px] sm:text-xs rounded-xl overflow-hidden border border-slate-800 bg-[#0D141C]">
           <thead>
-            <tr class="border-b border-forest-600/20 bg-forest-100/60 text-forest-900 uppercase text-[10px] tracking-wider">
-              <th class="py-2.5 px-3 font-bold">Club</th>
-              <th class="py-2.5 px-2 text-right font-bold">Your Carry</th>
-              <th class="py-2.5 px-2 text-right font-semibold text-forest-800/80">PGA Carry</th>
-              <th class="py-2.5 px-2 text-right font-semibold text-forest-800/80">Scratch Carry</th>
-              <th class="py-2.5 px-2 text-right font-bold">Your Launch</th>
-              <th class="py-2.5 px-2 text-right font-semibold text-forest-800/80">PGA Launch</th>
-              <th class="py-2.5 px-2 text-right font-bold">Your Spin</th>
-              <th class="py-2.5 px-2 text-right font-semibold text-forest-800/80">PGA Spin</th>
-              <th class="py-2.5 px-3 text-right font-bold">Smash (vs PGA)</th>
+            <tr class="border-b border-slate-700 bg-forest-900/60 text-emerald-200 uppercase text-[9px] sm:text-[10px] tracking-tight sm:tracking-wider leading-tight">
+              <th class="py-2 pl-2 pr-1 font-bold">Club</th>
+              <th class="py-2 px-1 text-right font-bold">Carry<br><span class="font-medium text-emerald-200/70">(PGA/Scr)</span></th>
+              <th class="py-2 px-1 text-right font-bold">Launch<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
+              <th class="py-2 px-1 text-right font-bold">Club<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
+              <th class="py-2 px-1 text-right font-bold">Smash<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
+              <th class="py-2 px-1 text-right font-bold">Dist ±<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
+              <th class="py-2 px-1 text-right font-bold">Side ±<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
+              <th class="py-2 pl-1 pr-2 text-right font-bold">Spin<br><span class="font-medium text-emerald-200/70">(PGA)</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${clubs.map(club => {
               const cs = shots.filter(s => s.club === club);
               const b = BENCHMARKS[club] || {};
               const avgC = mean(cs.map(s => s.carry));
               const diffC = b.pgaCarry ? avgC - b.pgaCarry : null;
+              const sdC = stdDev(cs.map(s => s.carry));
+              const sdS = stdDev(cs.map(s => s.carryDev));
+              const avgL = mean(cs.map(s => s.launch));
+              const avgCS = mean(cs.map(s => s.clubSpeed));
+              const avgSm = mean(cs.map(s => s.smash));
+              const avgSp = mean(cs.map(s => s.spin));
               return `
-                <tr class="hover:bg-forest-50/70 transition-colors">
-                  <td class="py-2.5 px-3 font-bold text-slate-900">${club} <span class="text-slate-400 font-normal">(${cs.length})</span></td>
-                  <td class="py-2.5 px-2 text-right font-bold text-forest-900">${fmt(avgC, 1, ' yds')} ${diffC !== null ? `<span class="text-[10px] ${diffC >= 0 ? 'text-emerald-600' : 'text-amber-600'}">(${diffC >= 0 ? '+' : ''}${diffC.toFixed(0)})</span>` : ''}</td>
-                  <td class="py-2.5 px-2 text-right text-slate-500">${b.pgaCarry ? b.pgaCarry + ' yds' : '—'}</td>
-                  <td class="py-2.5 px-2 text-right text-slate-500">${b.scratchCarry || '—'}</td>
-                  <td class="py-2.5 px-2 text-right font-semibold text-slate-800">${fmt(mean(cs.map(s => s.launch)), 1, '°')}</td>
-                  <td class="py-2.5 px-2 text-right text-slate-500">${b.pgaLaunch ? b.pgaLaunch + '°' : '—'}</td>
-                  <td class="py-2.5 px-2 text-right font-semibold text-slate-800">${fmt(mean(cs.map(s => s.spin)), 0)}</td>
-                  <td class="py-2.5 px-2 text-right text-slate-500">${b.pgaSpin ? b.pgaSpin.toLocaleString() : '—'}</td>
-                  <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${fmt(mean(cs.map(s => s.smash)), 2)} <span class="text-slate-400 font-normal">(${b.pgaSmash || '—'})</span></td>
+                <tr class="hover:bg-slate-800/60 transition-colors leading-tight">
+                  <td title="${club}" class="py-2 pl-2 pr-1 font-bold text-slate-100 whitespace-nowrap">${getClubAbbr(club)}<div class="text-[9px] text-slate-400 font-normal">n=${cs.length}</div></td>
+                  <td class="py-2 px-1 text-right font-bold text-slate-100 whitespace-nowrap tabular-nums">${fmt(avgC, 1, 'y')}${diffC !== null ? ` <span class="text-[9px] ${diffC >= 0 ? 'text-emerald-400' : 'text-amber-400'}">${diffC >= 0 ? '+' : ''}${diffC.toFixed(0)}</span>` : ''}<div class="text-[9px] font-normal text-slate-400">${b.pgaCarry ? b.pgaCarry + 'y' : '—'}${b.scratchCarry ? `/${b.scratchCarry.replace('–', '-')}` : ''}</div></td>
+                  <td class="py-2 px-1 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${fmt(avgL, 1, '°')}<div class="text-[9px] text-slate-400 font-normal">${b.pgaLaunch ? b.pgaLaunch + '°' : '—'}</div></td>
+                  <td class="py-2 px-1 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${fmt(avgCS, 1)}<div class="text-[9px] text-slate-400 font-normal">${b.pgaClubSpeed ? b.pgaClubSpeed : '—'}</div></td>
+                  <td class="py-2 px-1 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${fmt(avgSm, 2)}<div class="text-[9px] text-slate-400 font-normal">${b.pgaSmash || '—'}</div></td>
+                  <td class="py-2 px-1 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${sdC !== null ? `±${sdC.toFixed(1)}` : '—'}<div class="text-[9px] text-slate-400 font-normal">${b.pgaDispY ? `±${b.pgaDispY.toFixed(1)}` : '—'}</div></td>
+                  <td class="py-2 px-1 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${sdS !== null ? `±${sdS.toFixed(1)}` : '—'}<div class="text-[9px] text-slate-400 font-normal">${b.pgaDispX ? `±${b.pgaDispX.toFixed(1)}` : '—'}</div></td>
+                  <td class="py-2 pl-1 pr-2 text-right font-semibold text-slate-200 whitespace-nowrap tabular-nums">${fmt(avgSp, 0)}<div class="text-[9px] text-slate-400 font-normal">${b.pgaSpin ? b.pgaSpin.toLocaleString() : '—'}</div></td>
                 </tr>
               `;
             }).join('')}
@@ -1468,41 +1813,46 @@
     function renderShotTable(shots) {
       document.getElementById('shotLogCount').textContent = `${shots.length} shots`;
       document.getElementById('shotTableWrap').innerHTML = `
-        <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-          <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
+        <table class="w-full text-left border-collapse text-[10.5px] sm:text-xs">
+          <thead class="sticky top-0 bg-[#15202B] border-b border-slate-700 text-slate-300 uppercase text-[9px] sm:text-[10px] tracking-tight sm:tracking-wider leading-tight">
             <tr>
-              <th class="py-2 px-2 font-semibold">Date / Time</th>
-              <th class="py-2 px-2 font-semibold">Club</th>
-              <th class="py-2 px-2 font-semibold">Shot Type</th>
-              <th class="py-2 px-2 text-right font-semibold">Carry</th>
-              <th class="py-2 px-2 text-right font-semibold">Total</th>
-              <th class="py-2 px-2 text-right font-semibold">Offline</th>
-              <th class="py-2 px-2 text-right font-semibold">Launch</th>
-              <th class="py-2 px-2 text-right font-semibold">Spin</th>
-              <th class="py-2 px-2 text-right font-semibold">Face / Path</th>
-              <th class="py-2 px-2 text-right font-semibold">Apex</th>
-              <th class="py-2 px-2 font-semibold">Quality</th>
+              <th class="py-1.5 pl-1.5 pr-1 font-semibold">Club<br><span class="font-normal text-slate-400">Type</span></th>
+              <th class="py-1.5 px-1 font-semibold">Date<br><span class="font-normal text-slate-400">Time</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Carry<br><span class="font-normal text-slate-400">Total</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Launch<br><span class="font-normal text-slate-400">Spin</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Face<br><span class="font-normal text-slate-400">Path</span></th>
+              <th class="py-1.5 pl-1 pr-1.5 text-right font-semibold">Apex<br><span class="font-normal text-slate-400">Quality</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${shots.map(s => {
               const st = classifyShotType(s);
+              const shortDate = s.date && s.date.length >= 10 ? s.date.slice(5) : (s.date || '—');
               return `
-              <tr class="hover:bg-slate-50 ${s.flag && s.flag !== 'OK' ? 'bg-amber-50/40' : ''}">
-                <td class="py-1.5 px-2 text-slate-500">${s.date} <span class="text-slate-400">${s.time}</span></td>
-                <td class="py-1.5 px-2 font-semibold text-slate-900">${s.club}</td>
-                <td class="py-1.5 px-2">
-                  <span title="${st.title}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.cls}">${st.label}</span>
+              <tr class="hover:bg-slate-800/60 leading-tight ${s.flag && s.flag !== 'OK' ? 'bg-amber-900/20' : ''}">
+                <td title="${s.club}" class="py-1.5 pl-1.5 pr-1 font-bold text-slate-100 whitespace-nowrap">
+                  ${getClubAbbr(s.club)}
+                  <div class="mt-0.5"><span title="${st.title}" class="inline-flex px-1.5 py-0.5 rounded-full text-[8.5px] font-semibold ${st.cls}">${st.label}</span></div>
                 </td>
-                <td class="py-1.5 px-2 text-right font-semibold text-slate-900">${fmt(s.carry, 1)}</td>
-                <td class="py-1.5 px-2 text-right text-slate-600">${fmt(s.total, 1)}</td>
-                <td class="py-1.5 px-2 text-right text-slate-700">${s.carryDev !== null ? (s.carryDev > 0 ? '+' : '') + fmt(s.carryDev, 1) : '—'}</td>
-                <td class="py-1.5 px-2 text-right text-slate-700">${fmt(s.launch, 1, '°')}</td>
-                <td class="py-1.5 px-2 text-right text-slate-700">${fmt(s.spin, 0)}</td>
-                <td class="py-1.5 px-2 text-right text-slate-700">${s.face !== null ? fmt(s.face, 1, '°') : '—'} / ${s.path !== null ? fmt(s.path, 1, '°') : '—'}</td>
-                <td class="py-1.5 px-2 text-right text-slate-700">${fmt(s.apex, 1, ' ft')}</td>
-                <td class="py-1.5 px-2">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.flag === 'OK' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${s.flag || 'OK'}</span>
+                <td class="py-1.5 px-1 text-slate-300 whitespace-nowrap">
+                  ${shortDate}
+                  <div class="text-[9px] text-slate-400">${s.time || '—'}</div>
+                </td>
+                <td class="py-1.5 px-1 text-right font-semibold text-slate-100 whitespace-nowrap tabular-nums">
+                  ${fmt(s.carry, 1, 'y')}
+                  <div class="text-[9px] text-slate-400 font-normal">${fmt(s.total, 1, 'y')}</div>
+                </td>
+                <td class="py-1.5 px-1 text-right text-slate-200 whitespace-nowrap tabular-nums">
+                  ${fmt(s.launch, 1, '°')}
+                  <div class="text-[9px] text-slate-400 font-normal">${fmt(s.spin, 0)}</div>
+                </td>
+                <td class="py-1.5 px-1 text-right text-sky-400 font-semibold whitespace-nowrap tabular-nums">
+                  ${s.face !== null ? fmt(s.face, 1, '°') : '—'}
+                  <div class="text-[9px] text-rose-400 font-semibold">${s.path !== null ? fmt(s.path, 1, '°') : '—'}</div>
+                </td>
+                <td class="py-1.5 pl-1 pr-1.5 text-right text-slate-200 whitespace-nowrap tabular-nums">
+                  ${fmt(s.apex, 1, 'ft')}
+                  <div class="mt-0.5"><span class="inline-flex px-1.5 py-0.5 rounded-full text-[8.5px] font-semibold ${s.flag === 'OK' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${s.flag || 'OK'}</span></div>
                 </td>
               </tr>
               `;
@@ -1531,7 +1881,7 @@
           const s = best.shot;
           const ftpVal = (s.face !== null && s.path !== null) ? s.face - s.path : s.ftp;
           tooltip.innerHTML = `
-            <div class="font-bold text-emerald-300 mb-1">${s.club} <span class="text-slate-400 font-normal">• ${s.time || ''}</span></div>
+            <div class="font-bold text-emerald-300 mb-1">${getClubAbbr(s.club)} <span class="text-slate-400 font-normal">• ${s.time || ''}</span></div>
             <div class="grid grid-cols-2 gap-x-3 gap-y-0.5">
               <span class="text-slate-400">Carry / Total:</span><span class="text-right font-semibold">${fmt(s.carry, 1)} / ${fmt(s.total, 1)} yd</span>
               <span class="text-slate-400">Offline:</span><span class="text-right font-semibold">${s.carryDev !== null ? (s.carryDev > 0 ? '+' : '') + fmt(s.carryDev, 1, ' yd') : '—'}</span>
@@ -1562,6 +1912,7 @@
         drawTrajectoryChart(filtered);
         drawImpactChart(filtered);
         renderBenchmarkTable(filtered);
+      } else if (activeTab === 'raw') {
         renderShotTable(filtered);
       } else {
         renderProgressView();
@@ -1572,29 +1923,44 @@
       activeTab = tab;
       const ov = document.getElementById('overviewView');
       const pv = document.getElementById('progressView');
+      const rv = document.getElementById('rawView');
       const kpi = document.getElementById('kpiGrid');
       const bOv = document.getElementById('tabOverviewBtn');
       const bPv = document.getElementById('tabProgressBtn');
+      const bRv = document.getElementById('tabRawBtn');
+
+      const activeCls = 'px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition cursor-pointer bg-white text-forest-900 shadow-sm whitespace-nowrap';
+      const inactiveCls = 'px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition cursor-pointer text-emerald-100 hover:text-white whitespace-nowrap';
+
+      ov.classList.add('hidden');
+      pv.classList.add('hidden');
+      rv.classList.add('hidden');
+      kpi.classList.add('hidden');
+      bOv.className = inactiveCls;
+      bPv.className = inactiveCls;
+      bRv.className = inactiveCls;
 
       if (tab === 'overview') {
         ov.classList.remove('hidden');
         kpi.classList.remove('hidden');
-        pv.classList.add('hidden');
-        bOv.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-white text-forest-900 shadow-sm';
-        bPv.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-emerald-100 hover:text-white';
+        bOv.className = activeCls;
+      } else if (tab === 'raw') {
+        rv.classList.remove('hidden');
+        bRv.className = activeCls;
       } else {
-        ov.classList.add('hidden');
-        kpi.classList.add('hidden');
         pv.classList.remove('hidden');
-        bPv.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-white text-forest-900 shadow-sm';
-        bOv.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-emerald-100 hover:text-white';
+        bPv.className = activeCls;
       }
       renderAll();
     }
 
-    function drawProgressLineChart(canvasId, sessions, clubs, metricFn, yUnit, invertBetter = false, rangeFn = null) {
+    function drawProgressLineChart(canvasId, sessions, clubs, metricFn, yUnit, invertBetter = false, rangeFn = null, legendId = null) {
       const { ctx, w, h } = setupCanvas(canvasId);
-      if (!sessions.length) return;
+      const legendEl = legendId ? document.getElementById(legendId) : null;
+      if (!sessions.length) {
+        if (legendEl) legendEl.innerHTML = '';
+        return;
+      }
 
       const pad = { top: 24, right: 20, bottom: 38, left: 48 };
       const plotW = w - pad.left - pad.right;
@@ -1611,18 +1977,46 @@
           const v = metricFn(cs);
           const rng = rangeFn ? rangeFn(cs) : null;
           if (v !== null) allVals.push(v);
-          if (rng) allVals.push(rng.min, rng.max);
+          if (rng) {
+            allVals.push(rng.min, rng.max);
+          }
           return { x: idx, y: v, rng, date: d };
         });
         return { club, pts };
       });
 
       if (!allVals.length) {
+        if (legendEl) legendEl.innerHTML = '';
         ctx.fillStyle = '#94A3B8';
         ctx.font = '500 12px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('Not enough data to plot trend yet.', w / 2, h / 2);
         return;
+      }
+
+      // Build club delta legend badges (first session -> latest session)
+      if (legendEl) {
+        legendEl.innerHTML = series.map(({ club, pts }) => {
+          const validPts = pts.filter(p => p.y !== null);
+          if (!validPts.length) return '';
+          const color = clubDarkColorMap[club] || '#38BDF8';
+          const first = validPts[0].y;
+          const latest = validPts[validPts.length - 1].y;
+          const delta = latest - first;
+          const deltaTxt = validPts.length >= 2
+            ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}${yUnit ? yUnit.slice(0, 1) : ''}`
+            : `${latest.toFixed(0)}${yUnit ? yUnit.slice(0, 1) : ''}`;
+          const deltaCls = validPts.length < 2
+            ? 'text-slate-400'
+            : (delta >= 0 ? 'text-emerald-400' : 'text-rose-400');
+          return `
+            <span title="${club}: ${first.toFixed(1)} → ${latest.toFixed(1)} ${yUnit}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 border border-slate-700">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+              <span class="text-slate-100">${getClubAbbr(club)}</span>
+              <span class="${deltaCls} font-bold">${deltaTxt}</span>
+            </span>
+          `;
+        }).join('');
       }
 
       const rawMin = Math.min(...allVals);
@@ -1636,28 +2030,52 @@
         : pad.left + (i / (sessions.length - 1)) * plotW;
       const yToPx = v => pad.top + plotH - ((v - minY) / Math.max(1, maxY - minY)) * plotH;
 
-      ctx.strokeStyle = '#E2E8F0';
+      // Grid lines (dark mode)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
       for (let g = 0; g <= 4; g++) {
         const val = minY + (g / 4) * (maxY - minY);
         const py = yToPx(val);
-        ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(w - pad.right, py); ctx.stroke();
-        ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'right';
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(w - pad.right, py);
+        ctx.stroke();
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = '500 10px Inter, sans-serif';
+        ctx.textAlign = 'right';
         ctx.fillText(`${val.toFixed(0)}${yUnit ? ' ' + yUnit : ''}`, pad.left - 6, py + 3);
       }
 
+      // X-axis session date labels
       sessions.forEach((d, i) => {
-        ctx.fillStyle = '#64748B';
+        ctx.fillStyle = '#CBD5E1';
         ctx.font = '500 9.5px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(d, xToPx(i), h - 12);
       });
 
+      // Series: baseline, ±1σ band, linear trendline, error whiskers, avg nodes & smart labels
       series.forEach(({ club, pts }) => {
         const color = clubDarkColorMap[club] || '#0284C7';
         const validPts = pts.filter(p => p.y !== null);
         if (!validPts.length) return;
 
+        // Dotted starting baseline reference line
+        if (validPts.length >= 2) {
+          const baseY = yToPx(validPts[0].y);
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, baseY);
+          ctx.lineTo(w - pad.right, baseY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Shaded ±1σ band
         if (rangeFn && validPts.length >= 2) {
           const bandPts = validPts.filter(p => p.rng);
           if (bandPts.length >= 2) {
@@ -1680,6 +2098,33 @@
           }
         }
 
+        // Dashed linear regression trendline (slope of improvement)
+        if (validPts.length >= 2) {
+          const n = validPts.length;
+          const sumX = validPts.reduce((a, p) => a + p.x, 0);
+          const sumY = validPts.reduce((a, p) => a + p.y, 0);
+          const sumXY = validPts.reduce((a, p) => a + p.x * p.y, 0);
+          const sumXX = validPts.reduce((a, p) => a + p.x * p.x, 0);
+          const denom = n * sumXX - sumX * sumX;
+          if (denom !== 0) {
+            const slope = (n * sumXY - sumX * sumY) / denom;
+            const intercept = (sumY - slope * sumX) / n;
+            const pStart = validPts[0];
+            const pEnd = validPts[validPts.length - 1];
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(xToPx(pStart.x), yToPx(slope * pStart.x + intercept));
+            ctx.lineTo(xToPx(pEnd.x), yToPx(slope * pEnd.x + intercept));
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Connected session-average line
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.2;
@@ -1692,7 +2137,15 @@
         ctx.stroke();
         ctx.restore();
 
-        validPts.forEach(p => {
+        // Determine peak index for smart label thinning on 6+ sessions
+        let peakIdx = 0;
+        for (let i = 1; i < validPts.length; i++) {
+          if (validPts[i].y > validPts[peakIdx].y) peakIdx = i;
+        }
+        const thinLabels = validPts.length > 5;
+
+        // Whiskers, nodes & labels
+        validPts.forEach((p, idx) => {
           const px = xToPx(p.x), py = yToPx(p.y);
           if (p.rng) {
             const topY = yToPx(p.rng.max);
@@ -1702,26 +2155,33 @@
             ctx.globalAlpha = 0.5;
             ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(px, topY); ctx.lineTo(px, botY);
-            ctx.moveTo(px - 4, topY); ctx.lineTo(px + 4, topY);
-            ctx.moveTo(px - 4, botY); ctx.lineTo(px + 4, botY);
+            ctx.moveTo(px, topY);
+            ctx.lineTo(px, botY);
+            ctx.moveTo(px - 4, topY);
+            ctx.lineTo(px + 4, topY);
+            ctx.moveTo(px - 4, botY);
+            ctx.lineTo(px + 4, botY);
             ctx.stroke();
             ctx.restore();
           }
 
+          const isLatest = idx === validPts.length - 1;
           ctx.beginPath();
-          ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+          ctx.arc(px, py, isLatest ? 5.2 : 4.0, 0, Math.PI * 2);
           ctx.fillStyle = color;
           ctx.fill();
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = isLatest ? 2 : 1.4;
           ctx.strokeStyle = '#FFFFFF';
           ctx.stroke();
 
-          ctx.fillStyle = '#0F172A';
-          ctx.font = '700 9.5px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          const labelY = p.rng ? Math.max(pad.top + 10, yToPx(p.rng.max) - 6) : Math.max(pad.top + 10, py - 8);
-          ctx.fillText(p.y.toFixed(1), px, labelY);
+          const showLabel = !thinLabels || idx === 0 || idx === peakIdx || isLatest;
+          if (showLabel) {
+            ctx.fillStyle = isLatest ? '#F8FAFC' : '#CBD5E1';
+            ctx.font = isLatest ? '800 10px Inter, sans-serif' : '700 9.5px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            const labelY = p.rng ? Math.max(pad.top + 10, yToPx(p.rng.max) - 6) : Math.max(pad.top + 10, py - 8);
+            ctx.fillText(p.y.toFixed(1), px, labelY);
+          }
         });
       });
     }
@@ -1730,130 +2190,102 @@
       const { ctx, w, h } = setupCanvas(canvasId);
       if (!sessions.length) return;
 
-      const pad = { top: 22, right: 24, bottom: 32, left: 74 };
-      const plotW = w - pad.left - pad.right;
-      const plotH = h - pad.top - pad.bottom;
-
-      const rows = sessions.map(d => {
-        const items = clubs.map(club => {
+      const rows = [];
+      let maxAbs = 15;
+      sessions.slice().reverse().forEach(d => {
+        clubs.forEach(club => {
           const cs = allShots.filter(s =>
             s.date === d &&
             s.club === club &&
             (!hideFlagged || !s.flag || s.flag === 'OK') &&
-            s.carryDev !== null && Number.isFinite(s.carryDev)
+            s.carryDev !== null
           );
-          if (!cs.length) return null;
+          if (!cs.length) return;
           const m = mean(cs.map(s => s.carryDev));
           const sd = stdDev(cs.map(s => s.carryDev)) ?? 0;
-          return { club, mean: m, sd };
-        }).filter(Boolean);
-        return { date: d, items };
-      }).filter(r => r.items.length > 0);
+          maxAbs = Math.max(maxAbs, Math.abs(m) + sd + 4);
+          rows.push({ date: d, club, mean: m, sd, n: cs.length });
+        });
+      });
 
       if (!rows.length) {
         ctx.fillStyle = '#94A3B8';
         ctx.font = '500 12px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Not enough offline dispersion data yet.', w / 2, h / 2);
+        ctx.fillText('Not enough side dispersion data yet.', w / 2, h / 2);
         return;
       }
 
-      let maxAbs = 15;
-      rows.forEach(r => r.items.forEach(it => {
-        maxAbs = Math.max(maxAbs, Math.abs(it.mean) + it.sd);
-      }));
-      maxAbs = Math.ceil((maxAbs + 3) / 5) * 5;
+      const maxBound = Math.ceil(maxAbs / 5) * 5;
+      const pad = { top: 20, right: 20, bottom: 28, left: 76 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const xToPx = v => pad.left + ((v + maxBound) / (2 * maxBound)) * plotW;
+      const centerX = xToPx(0);
 
-      const xToPx = x => pad.left + ((x + maxAbs) / (2 * maxAbs)) * plotW;
-      const zeroX = xToPx(0);
-
-      const step = maxAbs <= 20 ? 5 : maxAbs <= 40 ? 10 : 15;
+      // Vertical grid lines & L/R axis labels (dark mode)
+      const step = maxBound <= 20 ? 5 : maxBound <= 40 ? 10 : 15;
       ctx.save();
-      for (let xv = -Math.floor(maxAbs / step) * step; xv <= maxAbs; xv += step) {
+      for (let xv = -Math.floor(maxBound / step) * step; xv <= maxBound; xv += step) {
         const px = xToPx(xv);
-        ctx.strokeStyle = xv === 0 ? '#334155' : '#E2E8F0';
+        ctx.strokeStyle = xv === 0 ? '#94A3B8' : 'rgba(148, 163, 184, 0.16)';
         ctx.lineWidth = xv === 0 ? 1.5 : 1;
-        ctx.setLineDash(xv === 0 ? [] : [3, 4]);
         ctx.beginPath();
         ctx.moveTo(px, pad.top);
         ctx.lineTo(px, h - pad.bottom);
         ctx.stroke();
 
-        ctx.fillStyle = xv === 0 ? '#0F172A' : '#64748B';
+        ctx.fillStyle = xv === 0 ? '#F8FAFC' : '#CBD5E1';
         ctx.font = xv === 0 ? '700 10px Inter, sans-serif' : '500 9.5px Inter, sans-serif';
         ctx.textAlign = 'center';
-        const lbl = xv === 0 ? '0' : `${Math.abs(xv)}${xv < 0 ? 'L' : 'R'}`;
-        ctx.fillText(lbl, px, h - 10);
+        ctx.fillText(xv === 0 ? '0' : `${Math.abs(xv)}${xv < 0 ? 'L' : 'R'}`, px, h - 10);
       }
       ctx.restore();
 
       const rowH = plotH / rows.length;
-      rows.forEach((row, rIdx) => {
-        const yTop = pad.top + rIdx * rowH;
-        const yCenter = yTop + rowH / 2;
+      const barH = Math.min(18, Math.max(6, rowH * 0.56));
 
-        if (rIdx % 2 === 1) {
-          ctx.fillStyle = 'rgba(241, 245, 249, 0.7)';
-          ctx.fillRect(pad.left, yTop, plotW, rowH);
-        }
+      rows.forEach((r, idx) => {
+        const cy = pad.top + idx * rowH + rowH / 2;
+        const color = clubDarkColorMap[r.club] || '#0284C7';
+        const barEnd = xToPx(r.mean);
 
-        ctx.fillStyle = '#334155';
-        ctx.font = '600 10.5px Inter, sans-serif';
+        // Label on left (Date + Club)
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = '600 9.5px Inter, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(row.date, pad.left - 10, yCenter + 3.5);
+        const shortDate = r.date.length >= 10 ? r.date.slice(5) : r.date;
+        ctx.fillText(`${shortDate} ${getClubAbbr(r.club)}`, pad.left - 8, cy + 3.5);
 
-        const n = row.items.length;
-        const barH = Math.min(16, Math.max(5, (rowH * 0.68) / n));
-        const gap = Math.min(4, barH * 0.25);
-        const totalH = n * barH + (n - 1) * gap;
-        const startY = yCenter - totalH / 2;
+        // Diverging bar from center (0) to mean L/R offset
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.72;
+        const bx = Math.min(centerX, barEnd);
+        const bw = Math.max(2, Math.abs(barEnd - centerX));
+        ctx.beginPath();
+        ctx.roundRect(bx, cy - barH / 2, bw, barH, 3);
+        ctx.fill();
+        ctx.restore();
 
-        row.items.forEach((it, i) => {
-          const color = clubDarkColorMap[it.club] || '#0284C7';
-          const by = startY + i * (barH + gap);
-          const bx = xToPx(it.mean);
-          const barLeft = Math.min(zeroX, bx);
-          const barW = Math.max(2, Math.abs(bx - zeroX));
-
+        // ±1σ whisker line & caps
+        if (r.sd > 0) {
+          const xMin = xToPx(r.mean - r.sd);
+          const xMax = xToPx(r.mean + r.sd);
           ctx.save();
-          ctx.fillStyle = color;
-          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = '#F8FAFC';
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.roundRect(barLeft, by, barW, barH, 3);
-          ctx.fill();
+          ctx.moveTo(xMin, cy);
+          ctx.lineTo(xMax, cy);
+          ctx.moveTo(xMin, cy - barH * 0.35);
+          ctx.lineTo(xMin, cy + barH * 0.35);
+          ctx.moveTo(xMax, cy - barH * 0.35);
+          ctx.lineTo(xMax, cy + barH * 0.35);
+          ctx.stroke();
           ctx.restore();
-
-          if (it.sd > 0) {
-            const wy = by + barH / 2;
-            const wl = xToPx(it.mean - it.sd);
-            const wr = xToPx(it.mean + it.sd);
-            ctx.save();
-            ctx.strokeStyle = '#0F172A';
-            ctx.globalAlpha = 0.45;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(wl, wy); ctx.lineTo(wr, wy);
-            ctx.moveTo(wl, wy - 3); ctx.lineTo(wl, wy + 3);
-            ctx.moveTo(wr, wy - 3); ctx.lineTo(wr, wy + 3);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.fillStyle = '#0F172A';
-          ctx.font = '700 9px Inter, sans-serif';
-          const isRight = it.mean >= 0;
-          ctx.textAlign = isRight ? 'left' : 'right';
-          const tx = isRight ? xToPx(it.mean + it.sd) + 5 : xToPx(it.mean - it.sd) - 5;
-          ctx.fillText(`${Math.abs(it.mean).toFixed(1)}${isRight ? 'R' : 'L'}`, tx, by + barH / 2 + 3);
-        });
+        }
       });
-
-      ctx.fillStyle = '#64748B';
-      ctx.font = '600 9.5px Inter, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('← Left of Target', pad.left, 13);
-      ctx.textAlign = 'right';
-      ctx.fillText('Right of Target →', w - pad.right, 13);
     }
 
     function drawProgressSpeedChart(canvasId, sessions, clubs) {
@@ -1864,6 +2296,9 @@
         return;
       }
 
+      const validClubs = [];
+      const allCS = [];
+      const allBS = [];
       const series = clubs.map(club => {
         const pts = sessions.map(d => {
           const cs = allShots.filter(s =>
@@ -1873,14 +2308,13 @@
             s.clubSpeed !== null && s.ballSpeed !== null
           );
           if (!cs.length) return null;
-          return {
-            date: d,
-            clubSpeed: mean(cs.map(s => s.clubSpeed)),
-            ballSpeed: mean(cs.map(s => s.ballSpeed)),
-            smash: mean(cs.map(s => s.smash)),
-            count: cs.length
-          };
+          const mCS = mean(cs.map(s => s.clubSpeed));
+          const mBS = mean(cs.map(s => s.ballSpeed));
+          allCS.push(mCS);
+          allBS.push(mBS);
+          return { date: d, cs: mCS, bs: mBS };
         }).filter(Boolean);
+        if (pts.length) validClubs.push(club);
         return { club, pts };
       }).filter(s => s.pts.length > 0);
 
@@ -1894,134 +2328,94 @@
       }
 
       if (legendEl) {
-        legendEl.innerHTML = series.map(({ club }) =>
-          `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${clubDarkColorMap[club] || '#0284C7'}"></span>${club}</span>`
+        legendEl.innerHTML = validClubs.map(c =>
+          `<span title="${c}" class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${clubDarkColorMap[c] || '#0284C7'}"></span>${getClubAbbr(c)}</span>`
         ).join('');
       }
 
-      const pad = { top: 24, right: 32, bottom: 38, left: 52 };
+      const pad = { top: 20, right: 20, bottom: 36, left: 48 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
-      const allCS = series.flatMap(s => s.pts.map(p => p.clubSpeed));
-      const allBS = series.flatMap(s => s.pts.map(p => p.ballSpeed));
-      const minX = Math.floor((Math.min(...allCS) - 4) / 5) * 5;
-      const maxX = Math.ceil((Math.max(...allCS) + 4) / 5) * 5;
-      const minY = Math.floor((Math.min(...allBS) - 6) / 10) * 10;
-      const maxY = Math.ceil((Math.max(...allBS) + 6) / 10) * 10;
+      const minCS = Math.floor((Math.min(...allCS) - 4) / 5) * 5;
+      const maxCS = Math.ceil((Math.max(...allCS) + 4) / 5) * 5;
+      const minBS = Math.floor((Math.min(...allBS) - 6) / 5) * 5;
+      const maxBS = Math.ceil((Math.max(...allBS) + 6) / 5) * 5;
 
-      const xToPx = v => pad.left + ((v - minX) / Math.max(1, maxX - minX)) * plotW;
-      const yToPx = v => pad.top + plotH - ((v - minY) / Math.max(1, maxY - minY)) * plotH;
+      const xToPx = v => pad.left + ((v - minCS) / Math.max(1, maxCS - minCS)) * plotW;
+      const yToPx = v => pad.top + plotH - ((v - minBS) / Math.max(1, maxBS - minBS)) * plotH;
 
-      ctx.strokeStyle = '#E2E8F0';
+      // Grid (dark mode)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
       for (let g = 0; g <= 4; g++) {
-        const yv = minY + (g / 4) * (maxY - minY);
+        const yv = minBS + (g / 4) * (maxBS - minBS);
         const py = yToPx(yv);
         ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(w - pad.right, py); ctx.stroke();
-        ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'right';
-        ctx.fillText(`${yv.toFixed(0)}`, pad.left - 8, py + 3);
+        ctx.fillStyle = '#CBD5E1'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(`${yv.toFixed(0)}`, pad.left - 6, py + 3);
 
-        const xv = minX + (g / 4) * (maxX - minX);
+        const xv = minCS + (g / 4) * (maxCS - minCS);
         const px = xToPx(xv);
         ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, h - pad.bottom); ctx.stroke();
-        ctx.fillStyle = '#64748B'; ctx.font = '500 10px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`${xv.toFixed(0)}`, px, h - pad.bottom + 14);
+        ctx.textAlign = 'center';
+        ctx.fillText(`${xv.toFixed(0)}`, px, h - 18);
       }
+      ctx.fillStyle = '#CBD5E1'; ctx.font = '600 10px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Club Speed (mph)', pad.left + plotW / 2, h - 4);
 
-      ctx.save();
-      ctx.fillStyle = '#334155';
-      ctx.font = '700 11px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Club Speed (MPH)', pad.left + plotW / 2, h - 10);
-      ctx.translate(16, pad.top + plotH / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillText('Ball Speed (MPH)', 0, 0);
-      ctx.restore();
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(pad.left, pad.top, plotW, plotH);
-      ctx.clip();
-      [1.20, 1.30, 1.35, 1.40, 1.45, 1.50].forEach(sf => {
-        const yAtMin = minX * sf;
-        const yAtMax = maxX * sf;
-        if (yAtMax < minY || yAtMin > maxY) return;
-
-        ctx.strokeStyle = sf === 1.50 ? 'rgba(16, 185, 129, 0.45)' : 'rgba(100, 116, 139, 0.35)';
-        ctx.setLineDash([5, 5]);
-        ctx.lineWidth = sf === 1.50 ? 1.5 : 1.1;
+      // Diagonal Smash Factor reference lines
+      [1.25, 1.35, 1.45, 1.50].forEach(sf => {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.25)';
+        ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.moveTo(xToPx(minX), yToPx(yAtMin));
-        ctx.lineTo(xToPx(maxX), yToPx(yAtMax));
+        ctx.moveTo(xToPx(minCS), yToPx(minCS * sf));
+        ctx.lineTo(xToPx(maxCS), yToPx(maxCS * sf));
         ctx.stroke();
-
-        const xEnd = Math.min(maxX, maxY / sf);
-        const yEnd = xEnd * sf;
-        if (xEnd > minX + 1.5 && yEnd > minY + 2) {
-          ctx.setLineDash([]);
-          ctx.font = '700 9.5px Inter, sans-serif';
-          const lbl = `SF ${sf.toFixed(2)}`;
-          const lw = ctx.measureText(lbl).width + 6;
-          const lx = Math.min(w - pad.right - lw / 2 - 2, Math.max(pad.left + lw / 2 + 2, xToPx(xEnd) - 18));
-          const ly = Math.max(pad.top + 10, Math.min(h - pad.bottom - 6, yToPx(yEnd) + 10));
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-          ctx.fillRect(lx - lw / 2, ly - 8, lw, 11);
-          ctx.fillStyle = sf === 1.50 ? '#047857' : '#475569';
-          ctx.textAlign = 'center';
-          ctx.fillText(lbl, lx, ly + 1);
-        }
+        ctx.restore();
       });
-      ctx.restore();
 
+      // Plot club progression paths
       series.forEach(({ club, pts }) => {
         const color = clubDarkColorMap[club] || '#0284C7';
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        pts.forEach((p, i) => {
-          const px = xToPx(p.clubSpeed), py = yToPx(p.ballSpeed);
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(xToPx(p.cs), yToPx(p.bs));
+          else ctx.lineTo(xToPx(p.cs), yToPx(p.bs));
         });
         ctx.stroke();
-        ctx.restore();
 
-        pts.forEach((p, i) => {
-          const px = xToPx(p.clubSpeed), py = yToPx(p.ballSpeed);
-          const isLatest = i === pts.length - 1;
-          const isFirst = i === 0;
-          ctx.save();
-          ctx.globalAlpha = isLatest ? 1 : (0.38 + 0.5 * (i / Math.max(1, pts.length - 1)));
+        pts.forEach((p, idx) => {
+          const isLast = idx === pts.length - 1;
           ctx.beginPath();
-          ctx.arc(px, py, isLatest ? 6 : 4.2, 0, Math.PI * 2);
+          ctx.arc(xToPx(p.cs), yToPx(p.bs), isLast ? 5.5 : 3.5, 0, Math.PI * 2);
           ctx.fillStyle = color;
+          ctx.globalAlpha = isLast ? 1 : 0.45 + 0.45 * (idx / Math.max(1, pts.length - 1));
           ctx.fill();
-          ctx.lineWidth = isLatest ? 2.2 : 1.2;
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.stroke();
-          ctx.restore();
-
-          if (isFirst || isLatest) {
-            ctx.fillStyle = isLatest ? '#0F172A' : '#64748B';
-            ctx.font = isLatest ? '700 9.5px Inter, sans-serif' : '500 9px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            const shortDate = p.date.slice(5);
-            ctx.fillText(shortDate, px, isLatest ? py - 10 : py + 14);
+          if (isLast) {
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
           }
         });
+        ctx.restore();
       });
     }
 
     function renderProgressView() {
       const base = allShots.filter(s =>
         (selectedClub === 'ALL' || s.club === selectedClub) &&
+        matchesSessionFilter(s.date) &&
         (!hideFlagged || !s.flag || s.flag === 'OK') &&
         s.date
       );
       const sessions = [...new Set(base.map(s => s.date))].sort();
-      const clubs = [...new Set(base.map(s => s.club))];
+      const clubs = sortClubs(base.map(s => s.club));
       document.getElementById('progressSessionCount').textContent = `${sessions.length} session${sessions.length === 1 ? '' : 's'} tracked`;
 
       const first = sessions.length ? base.filter(s => s.date === sessions[0]) : [];
@@ -2045,10 +2439,10 @@
         { label: 'Latest Smash', value: fmt(mean(latest.map(s => s.smash)), 2), sub: deltaBadge(dSmash, 2, '', false) },
         { label: 'Side Dispersion (±)', value: latestSd !== null ? `±${latestSd.toFixed(1)} yds` : '—', sub: deltaBadge(dSd, 1, ' yds', true) }
       ].map(c => `
-        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">${c.label}</div>
-          <div class="text-xl font-extrabold text-slate-900 mt-1 leading-none">${c.value}</div>
-          <div class="text-[11px] text-slate-400 mt-1.5">${c.sub}</div>
+        <div class="kpi-card bg-[#111A22] border border-slate-800 rounded-2xl p-3.5 shadow-lg">
+          <div class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">${c.label}</div>
+          <div class="text-xl font-extrabold text-slate-100 mt-1 leading-none tabular-nums">${c.value}</div>
+          <div class="text-[11px] font-medium text-slate-400 mt-1.5 tabular-nums">${c.sub}</div>
         </div>
       `).join('');
 
@@ -2065,29 +2459,24 @@
           const m = mean(vals);
           const sd = stdDev(vals) ?? 0;
           return { min: Math.max(0, m - sd), max: m + sd };
-        }
+        },
+        'progressCarryLegend'
       );
       drawProgressDispersionBarChart('progressDispCanvas', sessions, clubs);
       drawProgressSpeedChart('progressSpeedCanvas', sessions, clubs);
 
       document.getElementById('progressTableWrap').innerHTML = sessions.length ? `
-        <table class="w-full text-left border-collapse text-[11px]">
+        <table class="w-full text-left border-collapse text-[10px] sm:text-[11px]">
           <thead>
-            <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase text-[9.5px] tracking-wider leading-tight">
-              <th class="py-2 pl-2 pr-1.5 font-semibold">Session Date</th>
-              <th class="py-2 px-1 text-right font-semibold">Shots</th>
-              <th class="py-2 px-1 text-right font-semibold">Avg Carry</th>
-              <th class="py-2 px-1 text-right font-semibold">Total Dist</th>
-              <th class="py-2 px-1 text-right font-semibold">Apex Ht</th>
-              <th class="py-2 px-1 text-right font-semibold">Club Spd</th>
-              <th class="py-2 px-1 text-right font-semibold">Smash</th>
-              <th class="py-2 px-1 text-right font-semibold">Backspin</th>
-              <th class="py-2 px-1 text-right font-semibold">Side Spin</th>
-              <th class="py-2 px-1 text-right font-semibold">Face Ang</th>
-              <th class="py-2 pl-1 pr-2 text-right font-semibold">Avg Path</th>
+            <tr class="border-b border-slate-700 bg-[#15202B] text-slate-300 uppercase text-[8.5px] sm:text-[9.5px] tracking-tight sm:tracking-wider leading-tight">
+              <th class="py-1.5 pl-1.5 pr-1 font-semibold">Session<br><span class="font-normal text-slate-400">(shots)</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Carry<br><span class="font-normal text-slate-400">Total</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Club Spd<br><span class="font-normal text-slate-400">Smash</span></th>
+              <th class="py-1.5 px-1 text-right font-semibold">Backspin<br><span class="font-normal text-slate-400">Sidespin</span></th>
+              <th class="py-1.5 pl-1 pr-1.5 text-right font-semibold">Face<br><span class="font-normal text-slate-400">Path</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-slate-800">
             ${sessions.slice().reverse().map((d, revIdx) => {
               const sIdx = sessions.length - 1 - revIdx;
               const prevDates = sessions.slice(Math.max(0, sIdx - 5), sIdx);
@@ -2099,7 +2488,7 @@
                 const isGood = absMode ? Math.abs(curr) < Math.abs(prev) : (lowerBetter ? diff < 0 : diff > 0);
                 const sign = diff > 0 ? '+' : '';
                 const cls = isGood ? 'text-emerald-600' : 'text-rose-600';
-                return `<br><span class="text-[9.5px] font-semibold ${cls}">(${sign}${diff.toFixed(dec)}${unit})</span>`;
+                return ` <span class="text-[8.5px] sm:text-[9px] font-semibold ${cls}">${sign}${diff.toFixed(dec)}${unit}</span>`;
               };
 
               const calcBackspin = arr => mean(arr.map(s => s.spin !== null ? (s.spinAxis !== null ? s.spin * Math.cos(s.spinAxis * Math.PI / 180) : s.spin) : null));
@@ -2108,7 +2497,6 @@
               const ss = base.filter(s => s.date === d);
               const avgCarry = mean(ss.map(s => s.carry));
               const avgTotal = mean(ss.map(s => s.total));
-              const avgApex = mean(ss.map(s => s.apex));
               const avgCS = mean(ss.map(s => s.clubSpeed));
               const avgSmash = mean(ss.map(s => s.smash));
               const avgBack = calcBackspin(ss);
@@ -2118,7 +2506,6 @@
 
               const pCarry = mean(prevShotsAll.map(s => s.carry));
               const pTotal = mean(prevShotsAll.map(s => s.total));
-              const pApex = mean(prevShotsAll.map(s => s.apex));
               const pCS = mean(prevShotsAll.map(s => s.clubSpeed));
               const pSmash = mean(prevShotsAll.map(s => s.smash));
               const pBack = calcBackspin(prevShotsAll);
@@ -2126,15 +2513,15 @@
               const pFace = mean(prevShotsAll.map(s => s.face));
               const pPath = mean(prevShotsAll.map(s => s.path));
 
+              const shortDate = d.length >= 10 ? d.slice(5) : d;
               const isOpen = expandedSessions.has(d);
-              const sessionClubs = [...new Set(ss.map(s => s.club))];
+              const sessionClubs = sortClubs(ss.map(s => s.club));
               const clubRows = isOpen ? sessionClubs.map(club => {
                 const cs = ss.filter(s => s.club === club);
                 const pClubShots = prevShotsAll.filter(s => s.club === club);
 
                 const cCarry = mean(cs.map(s => s.carry));
                 const cTotal = mean(cs.map(s => s.total));
-                const cApex = mean(cs.map(s => s.apex));
                 const cCS = mean(cs.map(s => s.clubSpeed));
                 const cSmash = mean(cs.map(s => s.smash));
                 const cBack = calcBackspin(cs);
@@ -2144,7 +2531,6 @@
 
                 const pcCarry = mean(pClubShots.map(s => s.carry));
                 const pcTotal = mean(pClubShots.map(s => s.total));
-                const pcApex = mean(pClubShots.map(s => s.apex));
                 const pcCS = mean(pClubShots.map(s => s.clubSpeed));
                 const pcSmash = mean(pClubShots.map(s => s.smash));
                 const pcBack = calcBackspin(pClubShots);
@@ -2153,47 +2539,61 @@
                 const pcPath = mean(pClubShots.map(s => s.path));
 
                 return `
-                  <tr class="bg-slate-50/90 hover:bg-slate-100/80 text-[10.5px]">
-                    <td class="py-1.5 pl-6 pr-1.5 font-semibold text-slate-800">
-                      <span class="inline-flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full shrink-0" style="background:${clubDarkColorMap[club] || '#0284C7'}"></span>
-                        ${club}
+                  <tr class="bg-slate-50/90 hover:bg-slate-100/80 leading-tight">
+                    <td title="${club}" class="py-1.5 pl-4 pr-1 font-semibold text-slate-800 whitespace-nowrap">
+                      <span class="inline-flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${clubDarkColorMap[club] || '#0284C7'}"></span>
+                        ${getClubAbbr(club)}
                       </span>
+                      <div class="text-[8.5px] text-slate-400 font-normal pl-2.5">n=${cs.length}</div>
                     </td>
-                    <td class="py-1.5 px-1 text-right text-slate-500">${cs.length}</td>
-                    <td class="py-1.5 px-1 text-right font-semibold text-slate-800">${fmt(cCarry,1,'yd')}${fmtDelta(cCarry, pcCarry, 1, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right font-semibold text-slate-800">${fmt(cTotal,1,'yd')}${fmtDelta(cTotal, pcTotal, 1, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right text-slate-600">${fmt(cApex,1,'ft')}${fmtDelta(cApex, pcApex, 1, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right text-slate-600">${fmt(cCS,1)}${fmtDelta(cCS, pcCS, 1, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right font-semibold text-slate-700">${fmt(cSmash,2)}${fmtDelta(cSmash, pcSmash, 2, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right text-slate-600">${fmt(cBack,0)}${fmtDelta(cBack, pcBack, 0, '', false)}</td>
-                    <td class="py-1.5 px-1 text-right text-slate-600">${cSide !== null ? `${Math.round(Math.abs(cSide))}${cSide >= 0 ? 'R' : 'L'}` : '—'}${fmtDelta(cSide, pcSide, 0, '', false, true)}</td>
-                    <td class="py-1.5 px-1 text-right font-semibold text-sky-700">${cFace !== null ? `${cFace > 0 ? '+' : ''}${cFace.toFixed(1)}°` : '—'}${fmtDelta(cFace, pcFace, 1, '°', false, true)}</td>
-                    <td class="py-1.5 pl-1 pr-2 text-right font-semibold text-rose-700">${cPath !== null ? `${cPath > 0 ? '+' : ''}${cPath.toFixed(1)}°` : '—'}${fmtDelta(cPath, pcPath, 1, '°', false, true)}</td>
+                    <td class="py-1.5 px-1 text-right font-semibold text-slate-800 whitespace-nowrap">
+                      ${fmt(cCarry, 1, 'y')}${fmtDelta(cCarry, pcCarry, 1, '', false)}
+                      <div class="text-[9px] text-slate-500 font-normal">${fmt(cTotal, 1, 'y')}${fmtDelta(cTotal, pcTotal, 1, '', false)}</div>
+                    </td>
+                    <td class="py-1.5 px-1 text-right text-slate-700 whitespace-nowrap">
+                      ${fmt(cCS, 1)}${fmtDelta(cCS, pcCS, 1, '', false)}
+                      <div class="text-[9px] text-slate-600 font-semibold">${fmt(cSmash, 2)}${fmtDelta(cSmash, pcSmash, 2, '', false)}</div>
+                    </td>
+                    <td class="py-1.5 px-1 text-right text-slate-700 whitespace-nowrap">
+                      ${fmt(cBack, 0)}${fmtDelta(cBack, pcBack, 0, '', false)}
+                      <div class="text-[9px] text-slate-500 font-normal">${cSide !== null ? `${Math.round(Math.abs(cSide))}${cSide >= 0 ? 'R' : 'L'}` : '—'}${fmtDelta(cSide, pcSide, 0, '', false, true)}</div>
+                    </td>
+                    <td class="py-1.5 pl-1 pr-1.5 text-right font-semibold text-sky-700 whitespace-nowrap">
+                      ${cFace !== null ? `${cFace > 0 ? '+' : ''}${cFace.toFixed(1)}°` : '—'}${fmtDelta(cFace, pcFace, 1, '°', false, true)}
+                      <div class="text-[9px] text-rose-700 font-semibold">${cPath !== null ? `${cPath > 0 ? '+' : ''}${cPath.toFixed(1)}°` : '—'}${fmtDelta(cPath, pcPath, 1, '°', false, true)}</div>
+                    </td>
                   </tr>
                 `;
               }).join('') : '';
 
               return `
-                <tr data-session-row="${d}" class="hover:bg-slate-50 cursor-pointer select-none transition-colors ${isOpen ? 'bg-forest-50/60' : ''}">
-                  <td class="py-2 pl-2 pr-1.5 font-bold text-slate-900">
-                    <span class="inline-flex items-center gap-1.5">
-                      <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-forest-700' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <tr data-session-row="${d}" class="hover:bg-slate-50 cursor-pointer select-none transition-colors leading-tight ${isOpen ? 'bg-forest-50/60' : ''}">
+                  <td class="py-1.5 pl-1.5 pr-1 font-bold text-slate-900 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1">
+                      <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-forest-700' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                       </svg>
-                      <span>${d} <span class="text-[9.5px] font-medium text-slate-400">(${sessionClubs.length}c)</span></span>
+                      <span title="${d}">${shortDate}</span>
                     </span>
+                    <div class="text-[8.5px] text-slate-400 font-normal pl-4">${ss.length} shots</div>
                   </td>
-                  <td class="py-2 px-1 text-right text-slate-600">${ss.length}</td>
-                  <td class="py-2 px-1 text-right font-semibold text-slate-900">${fmt(avgCarry,1,'yd')}${fmtDelta(avgCarry, pCarry, 1, '', false)}</td>
-                  <td class="py-2 px-1 text-right font-semibold text-slate-900">${fmt(avgTotal,1,'yd')}${fmtDelta(avgTotal, pTotal, 1, '', false)}</td>
-                  <td class="py-2 px-1 text-right text-slate-700">${fmt(avgApex,1,'ft')}${fmtDelta(avgApex, pApex, 1, '', false)}</td>
-                  <td class="py-2 px-1 text-right text-slate-700">${fmt(avgCS,1)}${fmtDelta(avgCS, pCS, 1, '', false)}</td>
-                  <td class="py-2 px-1 text-right font-semibold text-slate-800">${fmt(avgSmash,2)}${fmtDelta(avgSmash, pSmash, 2, '', false)}</td>
-                  <td class="py-2 px-1 text-right text-slate-700">${fmt(avgBack,0)}${fmtDelta(avgBack, pBack, 0, '', false)}</td>
-                  <td class="py-2 px-1 text-right text-slate-700">${avgSide !== null ? `${Math.round(Math.abs(avgSide))}${avgSide >= 0 ? 'R' : 'L'}` : '—'}${fmtDelta(avgSide, pSide, 0, '', false, true)}</td>
-                  <td class="py-2 px-1 text-right font-semibold text-sky-700">${avgFace !== null ? `${avgFace > 0 ? '+' : ''}${avgFace.toFixed(1)}°` : '—'}${fmtDelta(avgFace, pFace, 1, '°', false, true)}</td>
-                  <td class="py-2 pl-1 pr-2 text-right font-semibold text-rose-700">${avgPath !== null ? `${avgPath > 0 ? '+' : ''}${avgPath.toFixed(1)}°` : '—'}${fmtDelta(avgPath, pPath, 1, '°', false, true)}</td>
+                  <td class="py-1.5 px-1 text-right font-semibold text-slate-900 whitespace-nowrap">
+                    ${fmt(avgCarry, 1, 'y')}${fmtDelta(avgCarry, pCarry, 1, '', false)}
+                    <div class="text-[9px] text-slate-500 font-normal">${fmt(avgTotal, 1, 'y')}${fmtDelta(avgTotal, pTotal, 1, '', false)}</div>
+                  </td>
+                  <td class="py-1.5 px-1 text-right text-slate-800 whitespace-nowrap">
+                    ${fmt(avgCS, 1)}${fmtDelta(avgCS, pCS, 1, '', false)}
+                    <div class="text-[9px] text-slate-700 font-semibold">${fmt(avgSmash, 2)}${fmtDelta(avgSmash, pSmash, 2, '', false)}</div>
+                  </td>
+                  <td class="py-1.5 px-1 text-right text-slate-800 whitespace-nowrap">
+                    ${fmt(avgBack, 0)}${fmtDelta(avgBack, pBack, 0, '', false)}
+                    <div class="text-[9px] text-slate-500 font-normal">${avgSide !== null ? `${Math.round(Math.abs(avgSide))}${avgSide >= 0 ? 'R' : 'L'}` : '—'}${fmtDelta(avgSide, pSide, 0, '', false, true)}</div>
+                  </td>
+                  <td class="py-1.5 pl-1 pr-1.5 text-right font-semibold text-sky-700 whitespace-nowrap">
+                    ${avgFace !== null ? `${avgFace > 0 ? '+' : ''}${avgFace.toFixed(1)}°` : '—'}${fmtDelta(avgFace, pFace, 1, '°', false, true)}
+                    <div class="text-[9px] text-rose-700 font-semibold">${avgPath !== null ? `${avgPath > 0 ? '+' : ''}${avgPath.toFixed(1)}°` : '—'}${fmtDelta(avgPath, pPath, 1, '°', false, true)}</div>
+                  </td>
                 </tr>
                 ${clubRows}
               `;
@@ -2216,13 +2616,94 @@
     // INIT & EVENTS
     // =========================================================================
     window.addEventListener('load', () => {
+      const updateStickyOffsets = () => {
+        const hdr = document.getElementById('mainHeader');
+        const fb = document.getElementById('filterBar');
+        if (hdr && fb) {
+          fb.style.top = `${hdr.offsetHeight}px`;
+        }
+      };
+      updateStickyOffsets();
+      window.addEventListener('resize', updateStickyOffsets);
+
       document.getElementById('tabOverviewBtn').addEventListener('click', () => setActiveTab('overview'));
       document.getElementById('tabProgressBtn').addEventListener('click', () => setActiveTab('progress'));
+      document.getElementById('tabRawBtn').addEventListener('click', () => setActiveTab('raw'));
       document.getElementById('refreshBtn').addEventListener('click', fetchLiveSheet);
-      document.getElementById('dateFilter').addEventListener('change', e => {
-        selectedDate = e.target.value;
+
+      // Session multi-select & date-range popover controls
+      const sessionBtn = document.getElementById('sessionFilterBtn');
+      const sessionPanel = document.getElementById('sessionFilterPanel');
+      sessionBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        sessionPanel.classList.toggle('hidden');
+      });
+      document.getElementById('sessionDoneBtn').addEventListener('click', () => sessionPanel.classList.add('hidden'));
+      document.addEventListener('click', e => {
+        if (!sessionPanel.classList.contains('hidden') && !sessionPanel.contains(e.target) && !sessionBtn.contains(e.target)) {
+          sessionPanel.classList.add('hidden');
+        }
+      });
+
+      const formatIsoDate = d => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+
+      document.querySelectorAll('#sessionQuickRanges button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = btn.dataset.range;
+          selectedDates.clear();
+          sessionQuickRange = r;
+          if (r === 'ALL') {
+            sessionFilterMode = 'ALL';
+            sessionStartDate = '';
+            sessionEndDate = '';
+          } else {
+            sessionFilterMode = 'RANGE';
+            const now = new Date();
+            sessionEndDate = formatIsoDate(now);
+            const start = new Date(now);
+            if (r === '7D') start.setDate(now.getDate() - 7);
+            else if (r === '30D') start.setDate(now.getDate() - 30);
+            else if (r === '90D') start.setDate(now.getDate() - 90);
+            else if (r === 'YTD') start.setMonth(0, 1);
+            sessionStartDate = formatIsoDate(start);
+          }
+          populateDateFilter();
+          renderAll();
+        });
+      });
+
+      const onCustomDateChange = () => {
+        sessionStartDate = document.getElementById('sessionStartDate').value;
+        sessionEndDate = document.getElementById('sessionEndDate').value;
+        selectedDates.clear();
+        if (!sessionStartDate && !sessionEndDate) {
+          sessionFilterMode = 'ALL';
+          sessionQuickRange = 'ALL';
+        } else {
+          sessionFilterMode = 'RANGE';
+          sessionQuickRange = 'CUSTOM';
+        }
+        populateDateFilter();
+        renderAll();
+      };
+      document.getElementById('sessionStartDate').addEventListener('change', onCustomDateChange);
+      document.getElementById('sessionEndDate').addEventListener('change', onCustomDateChange);
+
+      document.getElementById('sessionClearBtn').addEventListener('click', () => {
+        selectedDates.clear();
+        sessionFilterMode = 'ALL';
+        sessionQuickRange = 'ALL';
+        sessionStartDate = '';
+        sessionEndDate = '';
+        populateDateFilter();
         renderAll();
       });
+
       document.getElementById('hideFlaggedToggle').addEventListener('change', e => {
         hideFlagged = e.target.checked;
         renderAll();
@@ -2230,24 +2711,48 @@
       document.getElementById('togglePgaDispBtn').addEventListener('click', () => {
         showPgaDispersion = !showPgaDispersion;
         const btn = document.getElementById('togglePgaDispBtn');
+        const track = document.getElementById('togglePgaDispTrack');
+        const thumb = document.getElementById('togglePgaDispThumb');
+        const label = document.getElementById('togglePgaDispLabel');
+        btn.setAttribute('aria-checked', String(showPgaDispersion));
         if (showPgaDispersion) {
-          btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-red-50 text-red-700 border-red-300 hover:bg-red-100';
-          btn.innerHTML = '<span id="togglePgaDispDot" class="w-2 h-2 rounded-full bg-red-500"></span>PGA Tour Avg: ON';
+          track.classList.remove('bg-slate-300');
+          track.classList.add('bg-red-500');
+          thumb.classList.remove('translate-x-0.5');
+          thumb.classList.add('translate-x-5');
+          label.textContent = 'PGA Tour Avg';
+          label.className = 'text-[11px] font-bold text-red-600';
         } else {
-          btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100';
-          btn.innerHTML = '<span id="togglePgaDispDot" class="w-2 h-2 rounded-full bg-slate-400"></span>PGA Tour Avg: OFF';
+          track.classList.remove('bg-red-500');
+          track.classList.add('bg-slate-300');
+          thumb.classList.remove('translate-x-5');
+          thumb.classList.add('translate-x-0.5');
+          label.textContent = 'My Data Only';
+          label.className = 'text-[11px] font-semibold text-slate-500';
         }
         renderAll();
       });
       document.getElementById('togglePgaArcBtn').addEventListener('click', () => {
         showPgaTrajectory = !showPgaTrajectory;
         const btn = document.getElementById('togglePgaArcBtn');
+        const track = document.getElementById('togglePgaArcTrack');
+        const thumb = document.getElementById('togglePgaArcThumb');
+        const label = document.getElementById('togglePgaArcLabel');
+        btn.setAttribute('aria-checked', String(showPgaTrajectory));
         if (showPgaTrajectory) {
-          btn.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-red-50 text-red-700 border-red-300 hover:bg-red-100';
-          btn.innerHTML = '<span id="togglePgaDot" class="w-2 h-2 rounded-full bg-red-500"></span>PGA Tour Avg: ON';
+          track.classList.remove('bg-slate-300');
+          track.classList.add('bg-red-500');
+          thumb.classList.remove('translate-x-0.5');
+          thumb.classList.add('translate-x-5');
+          label.textContent = 'PGA Tour Avg';
+          label.className = 'text-[11px] font-bold text-red-600';
         } else {
-          btn.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100';
-          btn.innerHTML = '<span id="togglePgaDot" class="w-2 h-2 rounded-full bg-slate-400"></span>PGA Tour Avg: OFF';
+          track.classList.remove('bg-red-500');
+          track.classList.add('bg-slate-300');
+          thumb.classList.remove('translate-x-5');
+          thumb.classList.add('translate-x-0.5');
+          label.textContent = 'My Data Only';
+          label.className = 'text-[11px] font-semibold text-slate-500';
         }
         renderAll();
       });
@@ -2260,7 +2765,11 @@
           if (rows.length > 0) {
             allShots = rows;
             selectedClub = 'ALL';
-            selectedDate = 'ALL';
+            selectedDates.clear();
+            sessionFilterMode = 'ALL';
+            sessionQuickRange = 'ALL';
+            sessionStartDate = '';
+            sessionEndDate = '';
             setSyncBadge('local', `Local CSV (${rows.length})`);
             populateDateFilter();
             renderAll();
